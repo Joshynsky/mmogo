@@ -2,7 +2,27 @@
 
 What changed in each version of mmogo, newest first. Written for the people who use the app, so it says what you will notice, not how it was built. Dates are when the version was released.
 
-## 0.2.2 (not released)
+## 0.2.3 (5 December 2026)
+
+### Added
+- **Auto-record with mmogo closed (auto-read version).** With mmogo closed, an Auto-record payment is written in the background and you get an alert with an Undo button. With mmogo open, the app writes it. It is never recorded twice.
+- **Pochi names.** A message with a name but no phone number is kept as a Pochi payment, separate from Send Money. You can still change it to Send Money.
+- **Paybill on Auto-record (auto-read version).** Auto-record for a Paybill business asks for this account only. Other accounts at the same business are not affected.
+
+### Changed
+- **Alerts (auto-read version).** Every M-Pesa payment message now shows the same alert and waits for you. mmogo reads a message as it arrives only for people you set to Ask first or Auto-record. Received money and Fuliza texts get no alert, by design.
+- **Ksh in any case.** Messages that write the amount as Ksh, KSH, ksh, Kes or KES are now read the same way.
+- **Airtime sits with Auto-record (auto-read version).** Pick For myself or For another number. Suggest and Ask first are greyed out for airtime, because airtime is always airtime.
+- **Last 7 payments (auto-read version).** mmogo looks at the last 7 payments to a person when it suggests a category or offers Ask first.
+- **Not now (auto-read version).** The alert's dismiss button now says "Not now".
+- **Alert details (auto-read version).** The "Show details" title is no longer cut off, and "Parsed. N waiting" shows the right count.
+- **Edit sheet.** The edit sheet is tidier and quicker to use. In the auto-read version it has a Rule button to set Auto-record for that person.
+
+### Good to know
+- When you answer Pochi or Send Money for a name, the name is saved with the payment, like any other name. It is not shared.
+- The rules you set stay on this phone. They are saved in your backup files, so keep those private.
+
+## 0.2.2 (27 November 2026)
 
 ### Added
 - **Auto-record (auto-read version).** For a person you choose, mmogo can now record their payments without asking. It covers Send Money, Buy Goods, airtime and Pochi payments. A person's level is Suggested, Ask first or Auto-record. For Auto-record you can set a limit: payments up to it are recorded, anything above is asked first. You get a pop-up when a message arrives, and the entry is recorded the next time you open mmogo. Paybill payments always ask first. Entries recorded this way appear under Recently recorded with an Auto-record tag. Undo takes the entry back and keeps that person on Auto-record; to stop it, change their level or pause.
@@ -37,7 +57,7 @@ What changed in each version of mmogo, newest first. Written for the people who 
 ### Added
 - **Withdrawals stay withdrawals.** Pick what the cash was for and mmogo adds a linked Cash entry under that category. Earlier withdrawals are not changed; open one to say what the cash was for. In the auto-read version, withdrawals that still need a decision appear in Notifications.
 - **Ask first and Suggested (auto-read version).** For people you choose, mmogo reads the message and asks "Record as...?" Nothing is recorded without your tap. The alert has three buttons: Not now, Change category and Yes. Change category opens the Categorize sheet for that entry. A Yes tapped while the app is busy is kept and carried out. For these people the "Tap to parse" alert is skipped.
-- **A Remembered page.** Remembered in Settings lists each person and what mmogo does for them. Suggested is the default and does not suggest categories yet. The rules you set stay on this phone and are not in backups.
+- **A Remembered page.** Remembered in Settings lists each person and what mmogo does for them. Suggested is the default and does not suggest categories yet. The rules you set stay on this phone. They are saved in your backup files, so keep those private.
 - **Notifications lists (auto-read version).** The Notifications page has lists for the messages waiting, and one for entries recorded automatically.
 - **Paid to: choose an account.** Paid to lets you pick which account to look at.
 - **Update button.** The Updates page has an Update button that opens the mmogo page for your version, and a link to it.
@@ -48,7 +68,7 @@ What changed in each version of mmogo, newest first. Written for the people who 
 - **What's new links.** Links in What's new open the right page, and Back brings you back.
 - **Pop-up messages** (such as Undo) now follow your light or dark theme.
 - **Updates page.** The buttons sit side by side.
-- **Replace restore** now says that each person's level (Suggested or Ask first) is not in a backup and goes back to Suggested.
+- **Replace restore** now says what happens to each person's level (Suggested or Ask first). The rules you set stay on this phone. They are saved in your backup files, so keep those private.
 - **Pochi or Send Money.** The choice for a name with no phone number appears in the To do list (auto-read version) as before and is kept for next time if you tick the box.
 
 ### Good to know
