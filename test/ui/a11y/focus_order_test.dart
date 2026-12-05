@@ -189,7 +189,8 @@ void main() {
         AnalyticsScreen(db: FakeAnalyticsDb(analyticsSampleRows()), clock: () => analyticsTestNow),
         () async {
           await _tapKey(t, 'analyticsRow-1');
-          await _tapKey(t, 'analyticsRowEdit-1');
+          // A tap on a closed row opens its Edit sheet (the second tap this test used to make landed on the
+          // open sheet; since F7 that spot is the Phone row, which it focused). One tap, so focus starts clean.
         },
       );
       // LOG for the PM (not changed): the first Tab stop is the header Delete

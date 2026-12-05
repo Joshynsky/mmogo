@@ -42,7 +42,7 @@ RememberedRowHook rememberedRowHookFor(AirtimeAutoController c, {RecipientMemory
 /// The Remembered page with its second tab. [args] is the route argument
 /// (a [RememberedRouteArgs] opens the second tab when asked).
 /// [levels] null = the app's [LevelsDeps.instance]; when that is unset too, the
-/// second tab shows the airtime switches only. [cleanup] (the app passes its own) makes Forget, Change to
+/// second tab shows the set airtime kinds only. [cleanup] (the app passes its own) makes Forget, Change to
 /// Send Money and Forget all also remove the person's rule.
 /// 0.2.2 (I1): while the Auto-record screens are on, the second tab gets its page controls
 /// ([hardRuleSlotsFor]: pause card, paused banner, review line, reset footer) and reads "Record receiver

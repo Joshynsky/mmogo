@@ -37,6 +37,13 @@ void main() {
       expect(state().shouldRemember(captureOn: true, type: null), isFalse);
       expect(state(key: '').shouldRemember(captureOn: true, type: SmsSourceType.pochi), isFalse);
     });
+    test('0.2.3 F3: the default Pochi (how = default, not chosen) writes nothing; once chosen it does', () {
+      final s = state()..how = 'default';
+      expect(s.shouldRemember(captureOn: true, type: SmsSourceType.pochi), isFalse);
+      expect(s.shouldRemember(captureOn: true, type: SmsSourceType.sendMoney), isFalse);
+      s.how = 'chosen';
+      expect(s.shouldRemember(captureOn: true, type: SmsSourceType.pochi), isTrue);
+    });
     test('an unchanged remembered answer writes nothing; a changed one does', () {
       const r = RecipientRule(type: SmsSourceType.pochi, at: 1);
       expect(state(remembered: r).shouldRemember(captureOn: true, type: SmsSourceType.pochi), isFalse);

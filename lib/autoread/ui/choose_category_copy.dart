@@ -17,10 +17,10 @@ String chooseCategoryLater(String description) => '$description.';
 // WORDING-DRAFT (F8, PM 24-11: replaces the signed 'Later'; one word everywhere: 'Not now')
 const String kChooseLaterChip = 'Not now';
 
-// WORDING-DRAFT (item 0 Part 1, 24-11): the Undo pill after a suggested chip recorded at once, e.g. 'Recorded Ksh 300 as Debts.'
+// SIGNED (PM 04-12-2026): the Undo pill after a suggested chip recorded at once, e.g. 'Recorded Ksh 300 as Debts.'
 String chipRecordedToast(String amount, String category) => 'Recorded $amount as $category.';
 
-// WORDING-DRAFT: after Undo of a chip-recorded entry.
+// SIGNED (PM 04-12-2026): after Undo of a chip-recorded entry.
 const String kChipUndoneToast = 'Undone. Moved to Recently deleted.';
 
 // WORDING-DRAFT: what a screen reader says for a suggested chip on the card.

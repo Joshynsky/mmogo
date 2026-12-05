@@ -31,6 +31,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// inside `if (kAutoReadCompiled)` (A5a, 21-10-2026).
 /// ui/screens/privacy/privacy_screen.dart: only reads the flag, to choose the Privacy page's
 /// build-specific sentence (0.1.3 F1, 29-10-2026).
+/// ui/screens/analytics/edit_rule.dart: the edit sheet's Rule button (EditRuleHook) opens the person sheet and
+/// reads LevelsDeps.instance; null there (the standard build) = no button (0.2.3 F7).
 const kAutoReadHookFiles = <String>[
   'main.dart',
   'ui/screens/notifications/notifications_page.dart',
@@ -44,6 +46,7 @@ const kAutoReadHookFiles = <String>[
   'ui/whats_new/whats_new_items.dart',
   'ui/screens/privacy/privacy_screen.dart',
   'ui/screens/updates/update_site_url.dart',
+  'ui/screens/analytics/edit_rule.dart',
 ];
 
 const _codeMapPath = '../_pipeline/knowledge/code-map.md';

@@ -18,7 +18,8 @@ String _kt(String n) => File('$_k/$n').readAsStringSync().replaceAll('\r\n', '\n
 
 void main() {
   final ask = _kt('AskNotifier.kt');
-  final runner = _kt('ParseRunner.kt');
+  // 0.2.3 F1c (Judge N7): the result-to-alert mapping moved from ParseRunner.kt to ParseResultAlert.kt unchanged.
+  final runner = _kt('ParseResultAlert.kt');
 
   group('the Yes queued alert (AskNotifier.postQueued)', () {
     final post = ask.substring(ask.indexOf('fun postQueued'), ask.indexOf('private fun isLocked'));
@@ -60,10 +61,10 @@ void main() {
 
   group('the Auto-record queued alert (ParseRunner)', () {
     test('posted only while the automatic mark is stored; cleared again if the mark went during the post', () {
-      final q = runner.indexOf('if (parsed && HardRuleArrival.queueIfAuto(ctx, job.id, System.currentTimeMillis())) {');
-      final pre = runner.indexOf('if (autoMarkHeld(ctx, job.id)) {');
-      final post = runner.indexOf('HardRuleArrival.postQueued(ctx, job.id)');
-      final reCheck = runner.indexOf('if (!autoMarkHeld(ctx, job.id)) Notifier.cancel(ctx, job.id)');
+      final q = runner.indexOf('if (parsed && HardRuleArrival.queueIfAuto(ctx, id, System.currentTimeMillis())) {');
+      final pre = runner.indexOf('if (autoMarkHeld(ctx, id)) {');
+      final post = runner.indexOf('HardRuleArrival.postQueued(ctx, id)');
+      final reCheck = runner.indexOf('if (!autoMarkHeld(ctx, id)) Notifier.cancel(ctx, id)');
       expect(q, greaterThan(0));
       expect(pre, greaterThan(q));
       expect(post, greaterThan(pre));

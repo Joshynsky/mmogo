@@ -142,6 +142,28 @@ void main() {
       expect(bridge.shows, 0);
     });
 
+    test('0.2.3 H3: only airtime on Auto-record (no person) + paused -> Pause stays on and the notice shows', () async {
+      final s2 = PauseNoticeSync(
+          pause: pause, store: store, bridge: bridge, detailsOn: () async => true, airtimeOn: () async => 1);
+      addTearDown(s2.dispose);
+      await s2.start();
+      await pause.setPaused(true);
+      await s2.recheck();
+      expect(await pause.isPaused(), isTrue, reason: 'airtime is on Auto-record, so there is something to pause');
+      expect(bridge.visible, isTrue);
+    });
+
+    test('0.2.3 H3: no person and no airtime kind on + paused -> Pause switches itself off (as before)', () async {
+      final s2 = PauseNoticeSync(
+          pause: pause, store: store, bridge: bridge, detailsOn: () async => true, airtimeOn: () async => 0);
+      addTearDown(s2.dispose);
+      await s2.start();
+      await pause.setPaused(true);
+      await s2.recheck();
+      expect(await pause.isPaused(), isFalse);
+      expect(bridge.visible, isFalse);
+    });
+
     test('paused + 1 person -> notice with the signed words; paused + 2 -> still shown', () async {
       await _auto(store, 'a');
       await sync.start();

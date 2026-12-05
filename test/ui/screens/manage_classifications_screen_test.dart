@@ -24,6 +24,7 @@
 // `testWidgets` (the exact wall T7 already root-caused).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mmogo/data/db/category_edit_hook.dart';
 import 'package:mmogo/ui/shell/app_messenger.dart';
 import 'package:mmogo/ui/widgets/pill_toast.dart';
 import 'package:mmogo/ui/screens/manage_classifications_screen.dart';
@@ -559,6 +560,69 @@ void main() {
       await tester.tapAt(Offset(rect.right - 1, rect.bottom - 1));
       await _settle(tester);
       expect(find.text('Rename category'), findsOneWidget, reason: 'the edge tap reached the pencil');
+    });
+  });
+
+  // 0.2.3 W3: every saved edit (add, rename, delete, restore) asks for the alert's category names to be
+  // refreshed through CategoryEditHook; a refused edit (duplicate name) or a cancelled delete does not.
+  group('W3 category names refresh after each edit', () {
+    late int calls;
+    setUp(() {
+      calls = 0;
+      CategoryEditHook.hook = () async => calls++;
+    });
+    tearDown(() => CategoryEditHook.hook = null);
+
+    testWidgets('add', (tester) async {
+      await tester.pumpWidget(_harness(_FakeDatabase()));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('manageCreateField')), 'Sample Snacks');
+      await tester.tap(find.byKey(const Key('manageCreateAdd')));
+      await _settle(tester);
+      expect(calls, 1);
+    });
+
+    testWidgets('a duplicate add is refused: no refresh', (tester) async {
+      await tester.pumpWidget(_harness(_FakeDatabase()));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('manageCreateField')), 'Rent');
+      await tester.tap(find.byKey(const Key('manageCreateAdd')));
+      await _settle(tester);
+      expect(calls, 0);
+    });
+
+    testWidgets('rename', (tester) async {
+      await tester.pumpWidget(_harness(_FakeDatabase()));
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Rename Groceries'));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('manageRenameField')), 'Sample Market');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await _settle(tester);
+      expect(calls, 1);
+    });
+
+    testWidgets('delete (confirmed) refreshes; cancelled does not', (tester) async {
+      await tester.pumpWidget(_harness(_FakeDatabase()));
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Delete Groceries'));
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await _settle(tester);
+      expect(calls, 0);
+      await tester.tap(find.byTooltip('Delete Groceries'));
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await _settle(tester);
+      expect(calls, 1);
+    });
+
+    testWidgets('restore', (tester) async {
+      await tester.pumpWidget(_harness(_FakeDatabase()));
+      await _settle(tester);
+      await tester.tap(find.text('Restore'));
+      await _settle(tester);
+      expect(calls, 1);
     });
   });
 }

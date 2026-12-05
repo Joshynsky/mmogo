@@ -11,7 +11,7 @@ class SendMoneyRule {
   SendMoneyRule._();
 
   static final RegExp _re = RegExp(
-    r"^([A-Z0-9]{10})\s+Confirmed\.\s+Ksh([\d,]+\.\d{2})\s+sent to\s+([A-Za-z][A-Za-z\s'’.\-]*?)\s+"
+    r"^([A-Z0-9]{10})\s+Confirmed\.\s+" '$kCurrency' r"([\d,]+\.\d{2})\s+sent to\s+([A-Za-z][A-Za-z\s'’.\-]*?)\s+"
     r'((?:\+254|254|00254|0)[17]\d{8})\s+on\s+'
     '$kDatePattern\\s+at\\s+$kTimePattern\\b'
     '[\\s\\S]*?$kFeePattern',

@@ -377,6 +377,10 @@ class _AlertsDialog extends StatelessWidget {
         option(const Key('alertsGeneric'), kAlertsGeneric, kAlertsGenericDesc, false),
         option(const Key('alertsDetails'), kAlertsDetails, kAlertsDetailsDesc, true),
         Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Text(kAlertsRecordedNote, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           child: Text(kAlertsLockNote, style: Theme.of(context).textTheme.bodySmall),
         ),

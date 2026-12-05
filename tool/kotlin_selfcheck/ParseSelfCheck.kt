@@ -1,5 +1,8 @@
 package app.mmogo.autoread
 
+import app.mmogo.autoread.ParsePolicy.Effect as E
+import app.mmogo.autoread.ParsePolicy.Outcome as O
+
 /** Plain-JVM check of ParsePolicy and ParseScheduler (stage 2), run by tool/kotlin_selfcheck/run.ps1. Not part of the app. */
 internal object ParseSelfCheck {
     /** The failed checks; empty means every check passed. */
@@ -61,7 +64,46 @@ internal object ParseSelfCheck {
         // --- constants the conditions name
         check("watchdog under the 10 s broadcast limit", ParsePolicy.WATCHDOG_MS in 1L..9_999L)
         check("watchdog about 8 s", ParsePolicy.WATCHDOG_MS == 8000L)
-        check("self-dismiss about 6 s", ParsePolicy.SELF_DISMISS_MS == 6000L)
+
+        // --- 0.2.3 F1: arrival effect table (a parse started on arrival is never silent unless nothing is due)
+        run {
+            check("arrival: parsed shows the result", ParsePolicy.arrivalEffect(O.PARSED) == E.SHOW_PARSED)
+            check("arrival: suggested shows Tap Parse", ParsePolicy.arrivalEffect(O.SUGGESTED) == E.SHOW_READY)
+            for (o in listOf(O.UNREADABLE, O.NOT_SAVED, O.FULL, O.ERROR, O.WATCHDOG)) {
+                check("arrival: ${o.code} shows Tap Parse", ParsePolicy.arrivalEffect(o) == E.SHOW_READY)
+            }
+            for (o in listOf(O.DUPLICATE, O.GONE, O.STALE)) {
+                check("arrival: ${o.code} posts nothing", ParsePolicy.arrivalEffect(o) == E.CANCEL)
+            }
+            check("arrival never LEAVEs (no alert is up yet)", O.values().none { ParsePolicy.arrivalEffect(it) == E.LEAVE })
+            check("tap: suggested leaves the alert", ParsePolicy.effectOf(O.SUGGESTED) == E.LEAVE)
+            check("tap never SHOW_READY (taps unchanged)", O.values().none { ParsePolicy.effectOf(it) == E.SHOW_READY })
+            for (o in O.values()) {
+                check("effectFor arrival ${o.code}", ParsePolicy.effectFor(o, true) == ParsePolicy.arrivalEffect(o))
+                check("effectFor tap ${o.code}", ParsePolicy.effectFor(o, false) == ParsePolicy.effectOf(o))
+            }
+            check("suggested code", ParsePolicy.outcomeOf("suggested") == O.SUGGESTED)
+        }
+        // --- 0.2.3 F1: arrival timing and entry arguments
+        // 0.2.3 F1c: 6 s -> 4 s; the sum stays well under the budget (ArrivalSafetySelfCheck pins the deadline too).
+        check("arrival watchdog 4 s", ParsePolicy.ARRIVAL_WATCHDOG_MS == 4000L)
+        check("arrival: 3 s delay + watchdog at most 7 s", SmsReceiverLogic.ALERT_DELAY_MS + ParsePolicy.ARRIVAL_WATCHDOG_MS <= 7_000L)
+        check("watchdog by job", ParsePolicy.watchdogMs(true) == 4000L && ParsePolicy.watchdogMs(false) == 8000L)
+        check("arrival args", ParsePolicy.entryArgs("x", true) == listOf("x", "arrival"))
+        check("tap args unchanged", ParsePolicy.entryArgs("x", false) == listOf("x"))
+        check("repeat about 7 s after arrival", ParsePolicy.arrivalRepeatDelayMs(0L, 3_500L) == 3_500L)
+        check("repeat at least 1.5 s after the first post", ParsePolicy.arrivalRepeatDelayMs(0L, 5_500L) == 1_500L)
+        check("repeat 2 s after a post at 5 s", ParsePolicy.arrivalRepeatDelayMs(0L, 5_000L) == 2_000L)
+        check("no repeat too late", ParsePolicy.arrivalRepeatDelayMs(0L, 5_600L) == null && ParsePolicy.arrivalRepeatDelayMs(0L, 7_500L) == null)
+        check("repeat never past 7 s after arrival", (0L..9_000L step 250L).all { now ->
+            val d = ParsePolicy.arrivalRepeatDelayMs(0L, now); d == null || (now + d <= 7_000L && d >= 1_500L)
+        })
+        // --- 0.2.3 F1 (PM): no line removes itself after 6 s; Generic = the held window, details = the user's minutes
+        check("shade: generic stays the held window", ParsePolicy.shadeTimeoutMs(false, 5) == HeldWindow.WINDOW_MS)
+        check("shade: details follow Hide details after", ParsePolicy.shadeTimeoutMs(true, 5) == 5L * 60_000L)
+        for (m in listOf(0, 1, 5, 15, 60)) for (d in listOf(false, true)) {
+            check("shade: never 6 s (minutes=$m details=$d)", ParsePolicy.shadeTimeoutMs(d, m) != 6000L)
+        }
 
         // --- scheduler: one engine at a time
         val a = "a".repeat(32)

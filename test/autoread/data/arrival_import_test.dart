@@ -240,6 +240,7 @@ void main() {
       await r.ingest();
       expect(await liveRows(), hasLength(1));
       expect(toasted.single.automatic, isFalse);
+      expect(toasted.single.pick, isFalse); // W1: a Yes keeps the "from your Yes" line
       expect(bridge.cancelledAlerts, [item.id]);
       r.dispose();
     });

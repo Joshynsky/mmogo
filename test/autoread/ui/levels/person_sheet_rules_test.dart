@@ -13,12 +13,12 @@ LevelPerson _p({
 }) => LevelPerson(type: type, key: 'k', name: 'Bob', level: level, categoryId: cat, topIds: top);
 
 void main() {
-  test('start level: as stored, except a Paybill at Auto-record opens on Ask first', () {
+  test('start level: as stored (a Paybill at Auto-record too, 0.2.3 item 7)', () {
     for (final l in RuleLevel.values) {
       expect(personSheetStartLevel(_p(level: l)), l);
       expect(personSheetStartLevel(_p(type: ReceiverType.buyGoods, level: l)), l);
     }
-    expect(personSheetStartLevel(_p(type: ReceiverType.payBill, level: RuleLevel.autoRecord)), RuleLevel.askFirst);
+    expect(personSheetStartLevel(_p(type: ReceiverType.payBill, level: RuleLevel.autoRecord)), RuleLevel.autoRecord);
   });
 
   test('start category: the rule\'s, else the most used (pre-filled), else none', () {

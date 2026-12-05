@@ -99,7 +99,9 @@ void main() {
       expect(await labeler(FakeHistoryReader(history: {'SM.0712345678': [1]}), details: () async => false).label(_sm()), isNull);
     });
 
-    test('Withdrawal, Airtime and Pochi are never labelled', () async {
+    // 0.2.3: Pochi IS labelled now, keyed by its name (test/autoread/rules/pochi_rules_test.dart); here it has no
+    // rule and no PO history, so still no hint.
+    test('Withdrawal and Airtime are never labelled; a Pochi name with no rule and no history has no hint', () async {
       for (final t in [SmsSourceType.agentWithdrawal, SmsSourceType.airtime, SmsSourceType.pochi]) {
         final p = ParsedSmsFields(
             code: 'C1', sourceType: t, amountCents: 100, transactionCostCents: 0, counterpartyLabel: 'X', counterpartyPhone: null, paybillAccountNumber: null, transactionOccurredAt: 1);

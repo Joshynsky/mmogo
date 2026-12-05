@@ -203,7 +203,7 @@ void main() {
           RestoreMode.replace);
       expect((await store.get(ReceiverType.sendMoney, 'a'))!.chosenCategoryIds, [await classId(db, 'SEND_MONEY', 'Live hobby')]);
       final b = (await store.get(ReceiverType.sendMoney, 'b'))!;
-      expect(b.chosenCategoryIds, isEmpty, reason: 'none left = Last 10 payments; the rule itself is kept');
+      expect(b.chosenCategoryIds, isEmpty, reason: 'none left = Last 7 payments; the rule itself is kept');
       expect(b.level, RuleLevel.suggested);
       // I2: 4 entries no longer pass the validator; the planner still skips dropped ones before counting 2.
       final rent = await seedId(db, _rent);

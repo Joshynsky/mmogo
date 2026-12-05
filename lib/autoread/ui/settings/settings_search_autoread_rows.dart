@@ -22,7 +22,7 @@ const List<SettingsSearchEntry> _autoReadRows = [
   SettingsSearchEntry(id: 'auto.pause', title: kHardPauseSettingsTitle, sectionName: kSettingsAutoRecordGroup, keywords: ['pause', 'stop', 'hold'], requiresAutoRead: true),
   SettingsSearchEntry(id: 'auto.askFirst', title: kSuggestSwitchLabel, sectionName: kSettingsAutoRecordGroup, keywords: ['ask', 'offer', 'suggest'], requiresAutoRead: true),
   SettingsSearchEntry(id: 'auto.afterN', title: kSuggestAfterLabel, sectionName: kSettingsAutoRecordGroup, keywords: ['offer', 'in a row', 'times', 'repeat'], requiresAutoRead: true),
-  SettingsSearchEntry(id: 'auto.airtime', title: kAirtimeSwitchesSearchTitle, sectionName: kSettingsAutoRecordGroup, keywords: ['airtime', 'data bundles', 'fuliza', 'bundle'], requiresAutoRead: true),
+  SettingsSearchEntry(id: 'auto.airtime', title: kAirtimeSwitchesSearchTitle, sectionName: kSettingsAutoRecordGroup, keywords: ['airtime', 'auto-record', 'set up', 'data bundles', 'fuliza', 'bundle'], requiresAutoRead: true),
 ];
 
 /// Registers the rows with the search index (the auto-read wiring calls this once at start).

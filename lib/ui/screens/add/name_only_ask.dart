@@ -13,13 +13,20 @@ import '../../widgets/tap_target.dart';
 const String kNameOnlyChooseLine = 'Choose Pochi or Send Money.';
 const String kNameOnlyAskBody =
     'This message has a name but no phone number, so we can’t tell. Choose one.';
+// SIGNED (PM 04-12-2026, privacy check F7): says where the remembered answer is kept.
 const String kNameOnlyKeptNote =
-    'The name is kept on this phone only. It is not in backups and not shared.';
+    'mmogo remembers this answer on this phone only. It is not in backups and not shared. '
+    'The person’s rule, if you set one, is saved in your backup.';
 const String kSendMoneyNameNote =
     'Send Money keeps a name only with a phone number. Add the phone below, or untick '
     '“Also record the receiver’s name & phone” and this saves as Unnamed.';
 
 String nameOnlyAskTitle(String name) => 'Is $name on Pochi or Send Money?';
+
+/// 0.2.3 F3: the marker line when a name-only message was filled as Pochi by
+/// default (no remembered answer, nothing chosen yet).
+// SIGNED (PM 04-12-2026)
+String nameOnlyDefaultMarker(String typeName) => 'No phone number, so read as $typeName';
 String nameOnlyTickLabel(
   String name, {
   required bool change,
@@ -298,18 +305,23 @@ class NameOnlyAwaitRow extends StatelessWidget {
   }
 }
 
-/// "Remembered · Pochi" / "Chosen · Pochi" with a Change button, and (Send Money)
-/// the note that a name needs a phone.
+/// "Remembered · Pochi" / "Chosen · Pochi" (or, 0.2.3 F3, the default line from
+/// [nameOnlyDefaultMarker]) with a Change button, and (Send Money) the note that
+/// a name needs a phone.
 class NameOnlyMarker extends StatelessWidget {
   const NameOnlyMarker({
     super.key,
     required this.remembered,
+    this.defaulted = false,
     required this.typeName,
     required this.sendMoney,
     required this.onChange,
   });
 
   final bool remembered;
+
+  /// 0.2.3 F3: filled as Pochi by default (no remembered answer, not chosen).
+  final bool defaulted;
   final String typeName;
   final bool sendMoney;
   final VoidCallback onChange;
@@ -331,7 +343,7 @@ class NameOnlyMarker extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${remembered ? 'Remembered' : 'Chosen'} · $typeName',
+                  defaulted ? nameOnlyDefaultMarker(typeName) : '${remembered ? 'Remembered' : 'Chosen'} · $typeName',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,

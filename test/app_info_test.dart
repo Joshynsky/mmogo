@@ -29,9 +29,9 @@ void main() {
     expect(AppInfo.version, '${AppInfo.versionName}+${AppInfo.buildNumber}');
   });
 
-  test('B6: this build is v0.2.2 (build 7)', () {
-    expect(AppInfo.version, '0.2.2+7');
-    expect(AppInfo.versionName, '0.2.2');
-    expect(AppInfo.displayVersion, 'Version 0.2.2 (build 7)');
+  test('B6: this build is v0.2.3 (build 8)', () {
+    expect(AppInfo.version, '0.2.3+8');
+    expect(AppInfo.versionName, '0.2.3');
+    expect(AppInfo.displayVersion, 'Version 0.2.3 (build 8)');
   });
 }

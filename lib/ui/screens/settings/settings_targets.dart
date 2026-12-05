@@ -5,7 +5,7 @@ library;
 /// The "Record receiver details" switch (Adding entries).
 const kSettingsTargetCaptureReceiver = 'settings.captureReceiver';
 
-/// The "Remembered" row (Adding entries): where the auto-record airtime switches now are.
+/// The "Remembered" row (Adding entries): where airtime Auto-record (Set up, then A) now is.
 const kSettingsTargetRemembered = 'settings.remembered';
 
 /// The Reading section (auto-read build only): where the Read switch and its status are.

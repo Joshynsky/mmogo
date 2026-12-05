@@ -218,6 +218,31 @@ void main() {
       expect(find.text(kQueuedYesUndone), findsOneWidget);
     });
 
+    // 0.2.3 W1: a category tapped on the alert (F1b pick) never says "your Yes"; a Yes keeps its line.
+    testWidgets('a category pick gets its own line; Undo works the same', (t) async {
+      final undone = <int>[];
+      await t.pumpWidget(MaterialApp(
+        navigatorKey: appNavigatorKey,
+        home: const Scaffold(body: SizedBox()),
+      ));
+      showQueuedYesToasts([
+        const QueuedYesRecorded(itemId: 'a', rowId: 8, amountCents: 5600, categoryId: 7, pick: true),
+      ], (e) async => undone.add(e.rowId));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Recorded Ksh 56 from the alert.'), findsOneWidget);
+      expect(find.textContaining('your Yes'), findsNothing);
+      await t.tap(find.text(kQueuedYesUndo));
+      await t.pumpAndSettle();
+      expect(undone, [8]);
+      expect(find.text(kQueuedYesUndone), findsOneWidget);
+    });
+
+    test('the two lines differ: Yes says "your Yes", a pick does not', () {
+      expect(queuedYesToast('Ksh 56'), 'Recorded Ksh 56 from your Yes on the alert.');
+      expect(queuedPickToast('Ksh 56'), 'Recorded Ksh 56 from the alert.');
+    });
+
     test('no overlay shows nothing and does not throw', () {
       showQueuedYesToasts([const QueuedYesRecorded(itemId: 'a', rowId: 1, amountCents: 100, categoryId: 1)], (_) async {});
     });

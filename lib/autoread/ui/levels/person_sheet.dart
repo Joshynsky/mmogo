@@ -3,7 +3,7 @@
 /// Drawn by [LevelSheet] while the Auto-record screens are on ([autoRecordUi]).
 /// - One height for every level ([kPersonSheetHeightFactor]); back arrow, no X; header pinned, body scrolls,
 ///   footer pinned.
-/// - Suggest: the Suggested note + "Suggests from last 10 payments" only (PM 25-11, plan section 11: no
+/// - Suggest: the Suggested note + "Suggests from last 7 payments" only (PM 25-11, plan section 11: no
 ///   "Suggest from:" choice in 0.2.2). The save keeps the stored chosen list (saveLevelChoice).
 /// - Ask first: a category is required; the most-used one is pre-filled when there is history; Save with
 ///   none shows the error. Auto-record: category + limit field + confirm only for a NEW Auto-record.
@@ -23,6 +23,7 @@ import 'level_sheet.dart' show LevelSaveFn, LevelSaveResult;
 import 'level_sheet_ceiling.dart';
 import 'levels_copy.dart';
 import 'levels_person_row.dart';
+import 'person_sheet_from_edit.dart';
 import 'person_sheet_parts.dart';
 import 'person_sheet_rules.dart';
 import 'setup_ports.dart';
@@ -36,6 +37,7 @@ class PersonSheet extends StatefulWidget {
     this.focusCeiling = false,
     this.pickCategories,
     this.paymentCount,
+    this.fromEdit = false,
   });
   final LevelPerson person;
   final CategoryChoices categories;
@@ -45,6 +47,10 @@ class PersonSheet extends StatefulWidget {
 
   /// "{k} payments" under the name; null = the line is left out (count not known to the caller).
   final int? paymentCount;
+
+  /// 0.2.3 F7: opened from the edit sheet's Rule button: a tinted line at the top says the rule applies to
+  /// the person's future payments, not the entry being edited.
+  final bool fromEdit;
 
   @override
   State<PersonSheet> createState() => _PersonSheetState();
@@ -135,6 +141,7 @@ class _PersonSheetState extends State<PersonSheet> {
         name: widget.person.name,
         category: _catName!,
         ceilingCents: ceiling,
+        paybill: widget.person.type == ReceiverType.payBill, // H3: the Paybill words (business, this account)
       );
       if (!mounted) return;
       if (!yes) {
@@ -247,6 +254,7 @@ class _PersonSheetState extends State<PersonSheet> {
       paymentCount: widget.paymentCount,
     );
     return [
+      if (widget.fromEdit) PersonFromEditLine(name: name),
       PersonLevelChoice(selected: _level, autoAllowed: _autoAllowed, onPick: _saving ? null : _pick),
       if (!_autoAllowed) const PersonPaybillLine(),
       if (_level == RuleLevel.suggested)

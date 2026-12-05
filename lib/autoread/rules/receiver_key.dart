@@ -59,3 +59,18 @@ Future<bool> isRememberedPochi(String name, {RecipientMemory? memory}) async {
     return false;
   }
 }
+
+/// 0.2.3 (PM 01-12-2026, "Pochi = Send Money", keyed by the NAME): is a Pochi payment to [name] a rule person?
+/// Yes for every non-empty name, EXCEPT one remembered as Send Money (that answer wins: such a name is a Send
+/// Money person with no phone, so it has no rule key). A default Pochi (never remembered) counts, so offers,
+/// suggestions, Ask first and Auto-record work for it. A memory that cannot be read counts as not remembered
+/// (true). Callers pass the result as `pochiRemembered`. Never throws.
+Future<bool> isPochiPerson(String name, {RecipientMemory? memory}) async {
+  if (name.trim().isEmpty) return false;
+  try {
+    final r = await (memory ?? RecipientMemory()).lookup(deriveRecipientNameKey(name));
+    return r == null || r.type != SmsSourceType.sendMoney;
+  } catch (_) {
+    return true;
+  }
+}

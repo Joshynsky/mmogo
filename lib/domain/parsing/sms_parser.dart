@@ -12,7 +12,8 @@ import 'rules/withdrawal_rule.dart';
 /// dispatch order below is fixed: Buy Goods, Paybill, Send Money (the three
 /// 0.1.1 shapes, unchanged order), then Withdrawal and Airtime (their opening
 /// words cannot match the first three), then Name-only LAST (it is the loosest
-/// "sent to" shape and must never shadow Send Money or Paybill).
+/// "sent to" shape and must never shadow Send Money or Paybill). 0.2.3 F3: a
+/// Name-only match is read as Pochi la Biashara (see [SmsParser.parse]).
 
 ///
 /// Plain Dart regex, no parsing library — this is the exact mechanism
@@ -44,13 +45,28 @@ class SmsParser {
 
   /// Parses a raw pasted M-Pesa SMS body. Never throws; an unmatched paste is
   /// a first-class, explicit, transient result and is never stored. Results:
-  /// [ParseSuccess], [ParseNeedsType] (name only), [ParseTooLong] or
-  /// [ParseError] (not recognised).
-  static ParseResult parse(String rawMessage) {
+  /// [ParseSuccess], [ParseTooLong] or [ParseError] (not recognised).
+  ///
+  /// 0.2.3 F3 (PM choice B): a name-only message (a name, no phone, no "for
+  /// account") is a Pochi la Biashara payment, so it comes back as a
+  /// [ParseSuccess] of type Pochi with the name as its label. Auto-read stores
+  /// it like any other parsed message. Only [parseForPaste] still returns
+  /// [ParseNeedsType].
+  static ParseResult parse(String rawMessage) =>
+      _guarded(rawMessage, nameOnlyAsPochi: true);
+
+  /// The paste screen's parse: the same rules in the same order, but a
+  /// name-only message comes back as [ParseNeedsType] so the screen can apply
+  /// a remembered answer (a remembered Send Money still wins) and otherwise
+  /// fill it as Pochi with Change available.
+  static ParseResult parseForPaste(String rawMessage) =>
+      _guarded(rawMessage, nameOnlyAsPochi: false);
+
+  static ParseResult _guarded(String rawMessage, {required bool nameOnlyAsPochi}) {
     // WD1: FIRST statement, before trim and before any regex.
     if (rawMessage.length > kSmsMaxChars) return const ParseTooLong();
     try {
-      return _parse(rawMessage);
+      return _parse(rawMessage, nameOnlyAsPochi: nameOnlyAsPochi);
     } on FormatException {
       // A matched shape with an impossible value (a zero amount, a date or
       // time that does not exist) is "not recognised", never a success.
@@ -58,7 +74,7 @@ class SmsParser {
     }
   }
 
-  static ParseResult _parse(String rawMessage) {
+  static ParseResult _parse(String rawMessage, {required bool nameOnlyAsPochi}) {
     final text = rawMessage.trim();
     if (text.isEmpty) {
       return const ParseResult.error(kSmsNoMatchReason);
@@ -72,7 +88,11 @@ class SmsParser {
     if (fields != null) return ParseResult.success(fields);
 
     final nameOnly = NameOnlyRule.tryParse(text);
-    if (nameOnly != null) return ParseResult.needsType(nameOnly);
+    if (nameOnly != null) {
+      return nameOnlyAsPochi
+          ? ParseResult.success(nameOnly.asPochi())
+          : ParseResult.needsType(nameOnly);
+    }
 
     return const ParseResult.error(kSmsNoMatchReason);
   }

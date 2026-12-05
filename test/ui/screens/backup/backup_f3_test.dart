@@ -37,7 +37,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('A backup contains names and phone numbers; anyone who gets the file can read it. Keep it somewhere private.'),
+        find.text(kBackupContentsNote),
         findsOneWidget,
       );
       await t.tap(find.byKey(const Key('helpSheetClose')));

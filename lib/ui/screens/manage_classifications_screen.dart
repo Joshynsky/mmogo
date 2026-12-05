@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../data/db/app_database.dart';
+import '../../data/db/category_edit_hook.dart';
 import '../../data/db/classification_dao.dart';
 import '../shell/secondary_scaffold.dart';
 import '../theme/app_colors.dart';
@@ -163,6 +166,7 @@ class _ManageClassificationsScreenState extends State<ManageClassificationsScree
     });
     try {
       await ClassificationDao.createClassification(_db!, groupId: group.id, name: name);
+      unawaited(CategoryEditHook.changed()); // W3: the alert's category names follow the edit
       _newNameController.clear();
       await _loadLists(group);
     } on DatabaseException catch (e) {
@@ -187,6 +191,7 @@ class _ManageClassificationsScreenState extends State<ManageClassificationsScree
           if (newName == item.name) return null;
           try {
             await ClassificationDao.renameClassification(_db!, id: item.id, newName: newName);
+            unawaited(CategoryEditHook.changed()); // W3
           } on DatabaseException catch (e) {
             return e.isUniqueConstraintError() ? _dupText(newName, group) : 'Could not rename the category.';
           }
@@ -222,6 +227,7 @@ class _ManageClassificationsScreenState extends State<ManageClassificationsScree
     );
     if (!mounted || confirmed != true) return;
     await ClassificationDao.softDeleteClassification(_db!, id: item.id);
+    unawaited(CategoryEditHook.changed()); // W3
     await _loadLists(group);
   }
 
@@ -230,6 +236,7 @@ class _ManageClassificationsScreenState extends State<ManageClassificationsScree
     if (group == null) return;
     try {
       await ClassificationDao.restoreClassification(_db!, id: item.id);
+      unawaited(CategoryEditHook.changed()); // W3
       if (mounted) setState(() => _restoreError = null);
       await _loadLists(group);
     } on DatabaseException catch (e) {

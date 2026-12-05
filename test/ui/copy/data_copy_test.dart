@@ -20,7 +20,7 @@ void main() {
     // W1 says "not encrypted" (the approved wording), the same claim the
     // B13 row calls "unencrypted".
     expect(kBackupFileWarning, contains('not encrypted'));
-    expect(kBackupFileWarning, contains('names and phone numbers'));
+    expect(kBackupFileWarning, contains('names, phone numbers and Paybill account numbers'));
     expect(kCloudSyncNotice, contains('names and phone numbers'));
     expect(kNetworkDisclosure, contains('GitHub sees your IP address'));
     expect(kNetworkDisclosure, contains('at most once a week after a successful check'));

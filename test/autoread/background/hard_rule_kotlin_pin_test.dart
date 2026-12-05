@@ -54,13 +54,14 @@ void main() {
     });
 
     test('the runner tries Auto-record first only for a fresh parse; otherwise today\'s Ask first or Parsed alert', () {
-      final r = _kt('ParseRunner.kt');
-      final i = r.indexOf('HardRuleArrival.queueIfAuto(ctx, job.id, System.currentTimeMillis())');
+      // 0.2.3 F1c (Judge N7): the result-to-alert mapping moved from ParseRunner.kt to ParseResultAlert.kt unchanged.
+      final r = _kt('ParseResultAlert.kt');
+      final i = r.indexOf('HardRuleArrival.queueIfAuto(ctx, id, System.currentTimeMillis())');
       expect(i, greaterThan(0));
       expect(r, contains('if (parsed && HardRuleArrival.queueIfAuto('));
-      expect(r.indexOf('HardRuleArrival.postQueued(ctx, job.id)'), greaterThan(i));
-      expect(r.indexOf('AskNotifier.postAsk(ctx, job.id, askCategoryId)'), greaterThan(i));
-      expect(r, contains('val askCategoryId = dartAskCategoryId ?: if (parsed) HardRuleArrival.autoHintCategory(ctx, job.id) else null'));
+      expect(r.indexOf('HardRuleArrival.postQueued(ctx, id)'), greaterThan(i));
+      expect(r.indexOf('AskNotifier.postAsk(ctx, id, askCategoryId)'), greaterThan(i));
+      expect(r, contains('val askCategoryId = dartAskCategoryId ?: if (parsed) HardRuleArrival.autoHintCategory(ctx, id) else null'));
     });
   });
 

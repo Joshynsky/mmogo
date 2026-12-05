@@ -54,10 +54,12 @@ void main() {
       expect(SmsParser.parse(sendMoney(name: 'JANE D0E')), isA<ParseError>());
     });
 
-    test('a name-only message (no phone) goes to needs-type, not Send Money', () {
+    test('a name-only message (no phone) is Pochi (0.2.3 F3), not Send Money; the paste parse keeps needs-type', () {
       final r = SmsParser.parse(nameOnly('grace  ochieng'));
-      expect(r, isA<ParseNeedsType>());
-      expect((r as ParseNeedsType).fields.name, 'grace ochieng');
+      expect((r as ParseSuccess).fields.sourceType, SmsSourceType.pochi);
+      expect(r.fields.counterpartyLabel, 'grace ochieng');
+      final p = SmsParser.parseForPaste(nameOnly('grace  ochieng'));
+      expect((p as ParseNeedsType).fields.name, 'grace ochieng');
     });
 
     test('Paybill and Buy Goods name groups are unaffected by the widening', () {

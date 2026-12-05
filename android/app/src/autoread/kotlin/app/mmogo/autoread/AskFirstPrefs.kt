@@ -56,4 +56,29 @@ internal object AskFirstPrefs {
         } catch (_: Throwable) {
             false
         }
+
+    /**
+     * 0.2.3 F1b: records that the user tapped category [categoryId] on the suggestion alert of [heldId]: ONE key
+     * (the item's Yes key) holding "pick:CATEGORY:MS", written with commit(), only when [PickLogic.mayWrite] says so.
+     * A pick already queued for this item (a second tap) writes nothing and answers true (the queued line stays).
+     * Anything else: false, nothing written. The app records it when it next opens, after its own re-check.
+     */
+    fun writePick(ctx: Context, heldId: String, categoryId: Long, nowMs: Long): Boolean =
+        try {
+            if (!HeldId.isValid(heldId)) {
+                false
+            } else {
+                val p = flutter(ctx)
+                val all = p.all // one snapshot
+                val existing = all[AskStore.yesKey(heldId)]
+                when {
+                    PickLogic.isPickMark(existing) -> true
+                    PickLogic.mayWrite(existing, all[AskStore.PENDING_PREFIX + heldId] as? String, categoryId, all[AskStore.NAMES_KEY] as? String) ->
+                        p.edit().putString(AskStore.yesKey(heldId), PickLogic.markValue(categoryId, nowMs)).commit()
+                    else -> false
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
 }

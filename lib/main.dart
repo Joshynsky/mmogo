@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'app_startup.dart';
 import 'autoread/autoread_feature.dart';
 import 'autoread/background/parse_entry.dart' show parseEntry;
+import 'autoread/line/app_line.dart';
+import 'autoread/line/line_writer.dart' show lineWriterEntry;
 import 'autoread/data/airtime_trail_store.dart';
 import 'autoread/data/fuliza_event_saver.dart';
 import 'data/db/sqlite_fuliza_repository.dart' show LazySqliteFulizaRepository;
 import 'autoread/data/ingesting_launch_source.dart';
 import 'autoread/data/real_waiting_repository.dart';
 import 'autoread/model/waiting_repository.dart';
+import 'autoread/rules/prefs_hard_rule_pause.dart' show PrefsHardRulePause;
 import 'autoread/runtime.dart';
 import 'autoread/service/autoread_service.dart';
 import 'autoread/wiring/rules_wiring.dart';
@@ -18,6 +21,7 @@ import 'autoread/ui/launch_router.dart';
 import 'autoread/ui/remembered_wiring.dart';
 import 'autoread/ui/waiting_bell_numbers.dart';
 import 'data/db/app_database.dart';
+import 'data/db/category_edit_hook.dart';
 import 'domain/paid_to/paid_to.dart' show PaidToGrouping;
 import 'ui/shell/back_closes_keyboard.dart';
 import 'ui/screens/analytics/edit_lock_parts.dart' show EditLockSwitch;
@@ -59,6 +63,14 @@ void parseFromNotificationEntry(List<String> args) {
   if (kAutoReadCompiled) parseEntry(args);
 }
 
+/// 0.2.3 H1 ("one shared line"): the entry of the headless WRITER (Kotlin's LineWriter starts it BY NAME with the held id).
+/// It records a queued entry when no app is alive in the process (lib/autoread/line/line_writer.dart). Returns at once
+/// where `kAutoReadCompiled` is false, so the standard build tree-shakes it.
+@pragma('vm:entry-point')
+void lineRecordEntry(List<String> args) {
+  if (kAutoReadCompiled) lineWriterEntry(args);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   BackClosesKeyboard.install(); // F6: Back with the keyboard open closes the keyboard first
@@ -70,6 +82,8 @@ Future<void> main() async {
     // 0.2.1 rules (Suggested + Ask first): the rules store, history, offers and the Settings and
     // Remembered rows are joined to the app here (preferences only; the database opens later).
     RulesWiring.install();
+    // 0.2.3 H1: the app's end of the shared line, set BEFORE anything can open the database (the open then asks the gate).
+    AppLine.install();
     // 0.2.2 item 2 (B1): rules go into backups and come back on restore (both seams, one call), and the
     // restore result's rule notes (I1, U6) with them, whatever the Auto-record flag says.
     RulesWiring.installBackupRules();
@@ -167,8 +181,13 @@ class _MpesaTrackerAppState extends State<MpesaTrackerApp> with WidgetsBindingOb
             () async => LazySqliteFulizaRepository(() => AppDatabase.instance.database)),
         // The 24 h "Recorded automatically" list is kept in the phone's preferences.
         trailStore: AirtimeTrailStore(prefs: SharedTrailPrefs(), now: DateTime.now),
+        readPaused: PrefsHardRulePause().isPaused, // 0.2.3 item 7: Pause all Auto-record also pauses airtime
+        onRecordedAway: AppLine.reportRecorded, // 0.2.3 H2: a hand-off while the app is not in front shows the Recorded alert
       );
       _waiting = _realWaiting;
+      // 0.2.3 H3 (f): Resume (Pause switched off) while the app is open runs one ingest, so waiting airtime records at once.
+      RulesWiring.pausePort.onResumed = () => unawaited(_realWaiting?.ingest().catchError((Object _) {}) ?? Future<void>.value());
+      AppLine.repository = _realWaiting; // 0.2.3 H1: the hand-off from Kotlin runs this repository's own queued import
       AutoReadRuntime.airtime = _realWaiting!.airtime; // the ONE switch controller: Notifications card, Remembered tab, Settings row
       // A Replace restore empties the shown trail AND first sends every person back to Suggested (rules
       // wiped, history summary rebuilt); the restore's rules step (B1) then puts the backup file's rules
@@ -177,6 +196,8 @@ class _MpesaTrackerAppState extends State<MpesaTrackerApp> with WidgetsBindingOb
       AirtimeTrailRestoreHook.clearMemory =
           RulesWiring.restoreHook(prior: priorClear, clearTrail: () => _realWaiting?.airtime.clearTrail());
       FulizaRebuild.hook = _realWaiting!.rebuildFromHeld; // S12: the Rebuild button on the Fuliza page
+      // 0.2.3 W3: Manage categories edits refresh the alert's category names through the repository's one refresh.
+      CategoryEditHook.hook = _realWaiting!.refreshCategoryNames;
       WidgetsBinding.instance.addObserver(this);
       // Delete data rebuilds the rows through this once it has wiped.
       AutoReadRuntime.refresh = () async {
@@ -238,7 +259,10 @@ class _MpesaTrackerAppState extends State<MpesaTrackerApp> with WidgetsBindingOb
       WidgetsBinding.instance.removeObserver(this);
       if (AutoReadRuntime.refresh == _realWaiting?.ingest) AutoReadRuntime.refresh = null;
       if (AutoReadRuntime.airtime == _realWaiting?.airtime) AutoReadRuntime.airtime = null;
+      RulesWiring.pausePort.onResumed = null;
       AirtimeTrailRestoreHook.clearMemory = null;
+      CategoryEditHook.hook = null;
+      if (identical(AppLine.repository, _realWaiting)) AppLine.repository = null; // H1
       _realWaiting?.dispose();
     }
     _launchRouter?.dispose();

@@ -20,7 +20,7 @@ class SuggestedChipsSource {
     required Future<bool> Function() recordReceiverDetails,
     Future<bool> Function(String name)? pochiRemembered,
   })  : _details = recordReceiverDetails,
-        _pochiRemembered = pochiRemembered ?? ((n) => isRememberedPochi(n));
+        _pochiRemembered = pochiRemembered ?? ((n) => isPochiPerson(n));
 
   final RuleStore rules;
   final HistoryReader history;

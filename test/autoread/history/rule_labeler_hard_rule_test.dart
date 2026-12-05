@@ -77,7 +77,9 @@ void main() {
     expect(h.fromAutoRecord, isTrue);
   });
 
-  test('live, Paybill level 2 in storage: Ask first with the mark, never auto', () async {
+  // 0.2.3 item 7 (PM 01-12): Paybill follows the others; this test pinned "Paybill never auto" and now pins that a Paybill
+  // rule on Auto-record is labelled Auto-record (the business + account key is the rule's key).
+  test('live, Paybill level 2 in storage: Auto-record with the mark (0.2.3 item 7)', () async {
     await auto(type: ReceiverType.payBill, key: 'SAMPLE BIZ|123');
     final l = RuleLabeler(
       rules: rules,
@@ -87,8 +89,8 @@ void main() {
       keyOf: (t, {phone, business, account, shopName, name, pochiRemembered = false, recordReceiverDetails = true}) => 'SAMPLE BIZ|123',
     );
     final h = (await l.label(_msg(type: SmsSourceType.payBill)))!;
-    expect(h.level, RuleLevel.askFirst);
-    expect(h.fromAutoRecord, isTrue);
+    expect(h.level, RuleLevel.autoRecord);
+    expect(h.fromAutoRecord, isFalse);
   });
 
   test('live, no category on the rule: Ask first with the history categories and the mark', () async {

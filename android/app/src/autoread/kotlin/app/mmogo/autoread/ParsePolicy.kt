@@ -27,11 +27,57 @@ internal object ParsePolicy {
      */
     const val GENERATION_KEY = "flutter.autoread_generation_v1"
 
-    /** The engine is torn down after this long and the message stays held (the broadcast limit is 10 s). */
+    /**
+     * The engine is torn down after this long and the message stays held (the broadcast limit is 10 s). 0.2.3 F1c:
+     * the timer runs on [WatchdogThread], not the main thread.
+     */
     const val WATCHDOG_MS = 8000L
 
-    /** The "Parsed" notification removes itself after this long. */
-    const val SELF_DISMISS_MS = 6000L
+    /**
+     * 0.2.3 F1: the watchdog of a parse started ON ARRIVAL. The receiver already waited
+     * SmsReceiverLogic.ALERT_DELAY_MS (3 s). 0.2.3 F1c: 6 s -> 4 s, so 3 s + 4 s = 7 s ends before the hard broadcast
+     * deadline (ArrivalSafety.BROADCAST_DEADLINE_MS, 7.5 s) and leaves more than 2 s of the ~10 s receiver budget
+     * for process start and dispatch (the 01-12 emulator walk: 3 s + 6 s = 9 s was ANR-killed under memory
+     * pressure). A Parse tap keeps [WATCHDOG_MS]. On a watchdog the Tap Parse alert goes up and the message stays held.
+     */
+    const val ARRIVAL_WATCHDOG_MS = 4000L
+
+    /** The second entry argument of a parse started on arrival. Dart mirror: kArrivalArg (arrival_gate.dart; a test pins them). */
+    const val ARRIVAL_ARG = "arrival"
+
+    /**
+     * 0.2.3 F1: the Tap Parse alert of an arrival is posted again ONCE (it pops up after the Messages app's own
+     * heads-up), at about [ARRIVAL_REPEAT_AT_MS] after arrival, never later than [ARRIVAL_REPEAT_LATEST_MS] after
+     * arrival (inside the receiver budget) and never sooner than [ARRIVAL_REPEAT_MIN_GAP_MS] after the first post.
+     * 0.2.3 F1c: latest 9 s -> 7 s, before the hard broadcast deadline (ArrivalSafety.BROADCAST_DEADLINE_MS).
+     */
+    const val ARRIVAL_REPEAT_AT_MS = 7000L
+    const val ARRIVAL_REPEAT_LATEST_MS = 7000L
+    const val ARRIVAL_REPEAT_MIN_GAP_MS = 1500L
+
+    /**
+     * 0.2.3 F1 (PM 01-12-2026: "6 s is the pop-up; else they stay in the notification centre"): how long a result
+     * line (the Parsed line, the queued line after Yes) stays in the shade. No line removes itself after 6 s any more:
+     * the heads-up shows for about 6 s (Android's own), then the line STAYS until handled, dismissed, or the user's
+     * alert time: [HeldWindow.WINDOW_MS] for a Generic line, "Hide details after" minutes for a line with details.
+     */
+    fun shadeTimeoutMs(detailed: Boolean, detailsMinutes: Int): Long =
+        AlertText.timeoutMs(!detailed, HeldWindow.WINDOW_MS, detailsMinutes)
+
+    /** The watchdog for a job: [ARRIVAL_WATCHDOG_MS] on arrival, [WATCHDOG_MS] for a Parse tap. */
+    fun watchdogMs(arrival: Boolean): Long = if (arrival) ARRIVAL_WATCHDOG_MS else WATCHDOG_MS
+
+    /** The entry arguments: the held id, plus [ARRIVAL_ARG] for a parse started on arrival. */
+    fun entryArgs(id: String, arrival: Boolean): List<String> = if (arrival) listOf(id, ARRIVAL_ARG) else listOf(id)
+
+    /**
+     * Milliseconds from [nowMs] to the one repeat of the Tap Parse alert of a message that arrived at [arrivedAtMs]
+     * (both elapsed-realtime), or null when it is too late for a repeat.
+     */
+    fun arrivalRepeatDelayMs(arrivedAtMs: Long, nowMs: Long): Long? {
+        val at = maxOf(arrivedAtMs + ARRIVAL_REPEAT_AT_MS, nowMs + ARRIVAL_REPEAT_MIN_GAP_MS)
+        return if (at > arrivedAtMs + ARRIVAL_REPEAT_LATEST_MS) null else at - nowMs
+    }
 
     /** At most this many taps wait behind the running one; more are left held. */
     const val MAX_WAIT = 5
@@ -111,21 +157,44 @@ internal object ParsePolicy {
         STALE("stale"),
         ERROR("error"),
         WATCHDOG("watchdog"),
+
+        /** 0.2.3 F1: the arrival peek found a person who is not parsed on arrival; nothing stored, nothing acked. */
+        SUGGESTED("suggested"),
     }
 
     /** The outcome for a code from Dart; anything unknown is [Outcome.ERROR]. */
     fun outcomeOf(code: String?): Outcome = Outcome.values().firstOrNull { it.code == code } ?: Outcome.ERROR
 
-    /** What the notification does for each outcome. */
-    enum class Effect { SHOW_PARSED, SHOW_COULD_NOT_READ, CANCEL, LEAVE }
+    /**
+     * What the notification does for each outcome. [SHOW_READY] (0.2.3 F1): the normal "Tap Parse" alert on the
+     * pop-up channel (Notifier.post), the message stays held.
+     */
+    enum class Effect { SHOW_PARSED, SHOW_COULD_NOT_READ, CANCEL, LEAVE, SHOW_READY }
 
+    /** A Parse TAP (the user is watching). */
     fun effectOf(o: Outcome): Effect = when (o) {
         Outcome.PARSED, Outcome.DUPLICATE -> Effect.SHOW_PARSED
         Outcome.UNREADABLE -> Effect.SHOW_COULD_NOT_READ
         Outcome.GONE, Outcome.STALE -> Effect.CANCEL
         // not saved, queue full, error, watchdog: the notification stays as it was and the message stays held.
-        Outcome.NOT_SAVED, Outcome.FULL, Outcome.ERROR, Outcome.WATCHDOG -> Effect.LEAVE
+        // (SUGGESTED is only ever sent for an arrival; should a tap get it, it is left the same way.)
+        Outcome.NOT_SAVED, Outcome.FULL, Outcome.ERROR, Outcome.WATCHDOG, Outcome.SUGGESTED -> Effect.LEAVE
     }
+
+    /**
+     * 0.2.3 F1: a parse started ON ARRIVAL (no alert is up yet). Parsed: the result alert (question, queued or
+     * Parsed line). Duplicate (a code the user just undid, or one already waiting), gone, stale: no alert. Everything
+     * else (the peek said Suggested, unreadable, not saved, queue full, error, watchdog): the Tap Parse pop-up, the
+     * message stays held, so no arrival is ever silent.
+     */
+    fun arrivalEffect(o: Outcome): Effect = when (o) {
+        Outcome.PARSED -> Effect.SHOW_PARSED
+        Outcome.DUPLICATE, Outcome.GONE, Outcome.STALE -> Effect.CANCEL
+        Outcome.SUGGESTED, Outcome.UNREADABLE, Outcome.NOT_SAVED, Outcome.FULL, Outcome.ERROR, Outcome.WATCHDOG -> Effect.SHOW_READY
+    }
+
+    /** The effect table for a job: [arrivalEffect] on arrival, [effectOf] for a Parse tap. */
+    fun effectFor(o: Outcome, arrival: Boolean): Effect = if (arrival) arrivalEffect(o) else effectOf(o)
 }
 
 /**

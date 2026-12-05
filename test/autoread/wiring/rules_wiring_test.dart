@@ -16,6 +16,7 @@ import 'package:mmogo/autoread/runtime.dart';
 import 'package:mmogo/autoread/ui/levels/levels_deps.dart';
 import 'package:mmogo/autoread/wiring/rules_wiring.dart';
 import 'package:mmogo/data/db/ledger_hooks.dart';
+import 'package:mmogo/data/db/transaction_dao.dart';
 import 'package:mmogo/data/prefs/app_prefs.dart';
 import 'package:mmogo/data/prefs/recipient_memory.dart';
 import 'package:mmogo/domain/parsing/parsed_sms_fields.dart';
@@ -152,6 +153,33 @@ void main() {
       final people = await src.call();
       expect(people.map((p) => '${p.type.code}.${p.key}'), unorderedEquals(['SM.0733000111', 'SM.0712345678', 'PO.ZED STORES']));
       expect(people.firstWhere((p) => p.key == '0712345678').name, 'Jane Doe');
+    });
+
+    test('0.2.3: a Pochi ledger name is listed even when never remembered; a name remembered as Send Money is not', () async {
+      final db = await openWiringDb();
+      addTearDown(db.close);
+      final cat = (await categoriesOf(db, 'POCHI_LA_BIASHARA')).first;
+      Future<int> addPochi(String code, String name) => TransactionDao.insert(
+          db,
+          NewTransactionInput(
+            displayCode: code,
+            sourceType: 'POCHI_LA_BIASHARA',
+            amountCents: 5000,
+            transactionCostCents: 0,
+            counterpartyLabel: name,
+            counterpartyPhone: null,
+            paybillAccountNumber: null,
+            classificationId: cat,
+            rawParseSource: 'SMS_PARSE',
+            transactionOccurredAt: DateTime(2026, 11, 30, 10).millisecondsSinceEpoch,
+          ));
+      await addPochi('POCHI00001', 'Sample  Vendor');
+      await addPochi('POCHI00002', 'Sample Sender');
+      final memory = RecipientMemory();
+      await memory.remember('SAMPLE SENDER', SmsSourceType.sendMoney, recordDetailsOn: true);
+      final people = await KnownPeopleSource(database: () async => db, detailsOn: () async => true, memory: memory).call();
+      expect(people.map((p) => '${p.type.code}.${p.key}'), ['PO.SAMPLE VENDOR']);
+      expect(people.single.name, 'Sample  Vendor');
     });
 
     test('lists nobody while "Record receiver details" is off', () async {

@@ -399,16 +399,18 @@ void main() {
         }
         expect(find.text('Transaction cost (Ksh)'), present.contains('editCostField') ? findsOneWidget : findsNothing);
         expect(find.text('Agent number'), present.contains('editAgentNumberField') ? findsOneWidget : findsNothing);
-        expect(find.text('Type: $type'), findsOneWidget);
+        // F7: the type is the underlined word in the header line (a 44 dp button), no separate "Type:" line.
+        expect(find.descendant(of: find.byKey(const Key('editTypeLabel')), matching: find.text(type)), findsOneWidget);
+        expect(find.text('Type: $type'), findsNothing);
         expect(find.textContaining('Change type'), findsNothing);
         await t.tap(find.byKey(const Key('editCancelButton')));
         await t.pumpAndSettle();
       });
     }
 
-    testWidgets('greyed "Type: X" label opens the modal saying the type cannot be changed', (t) async {
+    testWidgets('the type word in the header line opens the modal saying the type cannot be changed', (t) async {
       await open(t, 11);
-      final label = t.widget<Text>(find.text('Type: Send Money'));
+      final label = t.widget<Text>(find.descendant(of: find.byKey(const Key('editTypeLabel')), matching: find.text('Send Money')));
       expect(label.style!.color, _p.mutedInk);
       expect(find.byKey(const Key('editTypeModal')), findsNothing);
       await t.tap(find.byKey(const Key('editTypeLabel')));
@@ -424,12 +426,12 @@ void main() {
       expect(find.byKey(const Key('editSaveButton')), findsOneWidget, reason: 'the sheet is still open');
     });
 
-    testWidgets('Withdrawal: title is the agent name; the live sentence follows the cost and hides while invalid', (
+    testWidgets('Withdrawal: title is Edit transaction (F7), the agent name sits in the header line; the live sentence follows the cost and hides while invalid', (
       t,
     ) async {
       await open(t, 16);
-      expect(t.widget<Text>(find.byKey(const Key('editTitle'))).data, 'INVENTED AGENT');
-      expect(find.text('Edit transaction'), findsNothing);
+      expect(t.widget<Text>(find.byKey(const Key('editTitle'))).data, 'Edit transaction');
+      expect(find.text('INVENTED AGENT'), findsWidgets, reason: 'the agent name is in the header line');
       const note = Key('editWithdrawalNote');
       expect(find.text('Not counted as spending, only the fee of Ksh 29.'), findsOneWidget);
       await t.enterText(find.byKey(const Key('editCostField')), '29.5');

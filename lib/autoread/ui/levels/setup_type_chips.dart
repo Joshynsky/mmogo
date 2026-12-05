@@ -2,8 +2,9 @@
 /// mock-remembered-v2 setup-half / setup-sm / setup-pb / setup-bg). "All", then Send Money, Paybill, Buy Goods
 /// and Pochi: one chosen at a time. A chip not chosen shows its short code; the chosen chip shows its name and
 /// count (the change is in words, not colour only). Screen readers hear "{name}, {count}" and the chosen state.
-/// PM Q3 (25-11): Airtime has no rule in 0.2.2, so its chip is only a LINK to the existing Airtime switches
-/// ([SetupTypeChips.onAirtime]; null = no Airtime chip). Words come from hard_rule_copy.dart.
+/// 0.2.3 item 7 (PM 01-12 / 02-12): the chips take their type colours (SM, PB, BG, P, A): a coloured border and
+/// code; the chosen chip is filled with the colour. The A chip is a chip like the others (no longer a link): choosing
+/// it lists the two airtime kinds ([SetupTypeChips.airtimeCount] null = no A chip). Words come from hard_rule_copy.dart.
 library;
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,14 @@ import 'hard_rule_copy.dart';
 /// The Airtime chip: (short code, name).
 (String, String) get setupAirtimeChip => kHardTypeChips[4];
 
+/// The `source_type` code whose colour a chip takes ([AppPalette.typeColor]).
+String setupChipColorCode(ReceiverType t) => switch (t) {
+      ReceiverType.sendMoney => 'SEND_MONEY',
+      ReceiverType.payBill => 'PAYBILL',
+      ReceiverType.buyGoods => 'BUY_GOODS',
+      ReceiverType.pochi => 'POCHI_LA_BIASHARA',
+    };
+
 /// The order of the type chips after "All".
 const List<ReceiverType> kSetupChipTypes = [
   ReceiverType.sendMoney,
@@ -38,6 +47,8 @@ class SetupTypeChips extends StatelessWidget {
     required this.counts,
     required this.total,
     required this.onSelect,
+    this.airtimeCount,
+    this.airtimeSelected = false,
     this.onAirtime,
   });
 
@@ -51,7 +62,13 @@ class SetupTypeChips extends StatelessWidget {
   final int total;
   final ValueChanged<ReceiverType?> onSelect;
 
-  /// Opens the existing Airtime switches; null hides the Airtime chip.
+  /// How many airtime kinds the A chip lists (always 2); null hides the A chip.
+  final int? airtimeCount;
+
+  /// The A chip is the chosen one (then no other chip, "All" included, is).
+  final bool airtimeSelected;
+
+  /// A tap on the A chip (the sheet chooses it, or clears it when it already is).
   final VoidCallback? onAirtime;
 
   @override
@@ -72,7 +89,7 @@ class SetupTypeChips extends StatelessWidget {
               short: kHardTypeChipAll,
               name: kHardTypeChipAll,
               count: total,
-              on: selected == null,
+              on: selected == null && !airtimeSelected,
               onTap: () => onSelect(null),
             ),
             for (final t in kSetupChipTypes)
@@ -81,16 +98,18 @@ class SetupTypeChips extends StatelessWidget {
                 short: setupTypeChip(t).$1,
                 name: setupTypeChip(t).$2,
                 count: counts[t] ?? 0,
-                on: selected == t,
+                color: AppPalette.of(context).typeColor(setupChipColorCode(t)),
+                on: selected == t && !airtimeSelected,
                 onTap: () => onSelect(selected == t ? null : t),
               ),
-            if (onAirtime != null)
+            if (airtimeCount != null && onAirtime != null)
               SetupTypeChip(
                 key: const Key('setupType.airtime'),
                 short: setupAirtimeChip.$1,
                 name: setupAirtimeChip.$2,
-                on: false,
-                link: true,
+                count: airtimeCount,
+                color: AppPalette.of(context).typeColor('AIRTIME'),
+                on: airtimeSelected,
                 onTap: onAirtime!,
               ),
           ],
@@ -100,8 +119,8 @@ class SetupTypeChips extends StatelessWidget {
   }
 }
 
-/// One chip. [link]: opens somewhere else (Airtime); it shows an arrow and is announced as a link, never as
-/// chosen.
+/// One chip. [color]: its type colour (border and code; the fill when chosen). [link]: opens somewhere else; it
+/// shows an arrow and is announced as a link, never as chosen (no chip uses it now; kept for callers).
 class SetupTypeChip extends StatelessWidget {
   const SetupTypeChip({
     super.key,
@@ -110,6 +129,7 @@ class SetupTypeChip extends StatelessWidget {
     this.count,
     required this.on,
     this.link = false,
+    this.color,
     required this.onTap,
   });
 
@@ -118,12 +138,15 @@ class SetupTypeChip extends StatelessWidget {
   final int? count;
   final bool on;
   final bool link;
+  final Color? color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final fg = on ? p.onPrimary : p.ink;
+    final fill = color ?? p.primary;
+    // Unchosen: ink text (always readable) inside the coloured border; chosen: the type's own on-colour text.
+    final fg = on ? (color == null ? p.onPrimary : p.onTypeColor) : p.ink;
     final visible = on && count != null ? '$name $count' : short;
     final spoken = count == null ? name : '$name, $count';
     return Semantics(
@@ -135,10 +158,10 @@ class SetupTypeChip extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: on ? p.primary : Colors.transparent,
+        color: on ? fill : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: on ? p.primary : p.line, width: 1.5),
+          side: BorderSide(color: color ?? (on ? p.primary : p.line), width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

@@ -5,8 +5,8 @@
 // cash transaction (the `transactions.source_type` CHECK and
 // `classification_groups` reflect this: CASH has no matching group/parser).
 // 0.1.2: pochi, agentWithdrawal and airtime exist as stored types; the parser
-// produces agentWithdrawal and airtime since S8a; pochi is never parsed (a
-// name-only message is a NameOnlyFields, typed by the user).
+// produces agentWithdrawal and airtime since S8a; pochi since 0.2.3 F3 (a
+// name-only message, no phone and no account, is read as Pochi).
 enum SmsSourceType { sendMoney, payBill, buyGoods, pochi, agentWithdrawal, airtime }
 
 /// Maps each [SmsSourceType] to the exact string stored in

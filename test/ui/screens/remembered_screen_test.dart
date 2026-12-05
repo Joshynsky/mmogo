@@ -318,7 +318,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('About remembered names'), findsOneWidget);
       expect(find.text('We remember a name and its type (Send Money or Pochi) so we do not ask again.'), findsOneWidget);
-      expect(find.text('They are not in backups and are never shared.'), findsOneWidget);
+      expect(find.text('The Send Money or Pochi answer mmogo remembers stays on this phone, is never shared, and is not in backups. The rule you set for that person is saved in your backup file, so keep backup files private.'), findsOneWidget);
       expect(
         find.text('A remembered name stays until you forget it, even if you turn off the “Also record” switch on Add.'),
         findsOneWidget,

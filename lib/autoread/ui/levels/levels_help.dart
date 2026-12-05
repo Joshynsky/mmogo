@@ -1,6 +1,6 @@
 /// §AUTOREAD.LEVELS.HELP: the words of the page's ONE "?" while the second tab
 /// shows: what the levels are, then the rules per type under a heading each
-/// (the airtime rules moved here from under the two switches). The page draws
+/// (the airtime rules moved here from the old switches, now set from Set up, then A). The page draws
 /// the sheet; this file only builds the text.
 library;
 

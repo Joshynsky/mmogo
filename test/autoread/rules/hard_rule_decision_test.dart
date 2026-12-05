@@ -96,11 +96,12 @@ void main() {
       expect(_d(_rule(), detailsOn: false), HardRuleDecision.askFirst);
     });
 
-    test('kinds: send money, pochi and till record; paybill level 2 in storage asks first', () {
-      for (final t in [ReceiverType.sendMoney, ReceiverType.pochi, ReceiverType.buyGoods]) {
+    test('kinds: send money, paybill (0.2.3 item 7), pochi and till record', () {
+      for (final t in [ReceiverType.sendMoney, ReceiverType.payBill, ReceiverType.pochi, ReceiverType.buyGoods]) {
         expect(_d(_rule(type: t), kind: t), HardRuleDecision.record, reason: '$t');
       }
-      expect(_d(_rule(type: ReceiverType.payBill), kind: ReceiverType.payBill), HardRuleDecision.askFirst);
+      // The rule of one kind never records another kind's payment.
+      expect(_d(_rule(type: ReceiverType.payBill), kind: ReceiverType.sendMoney), HardRuleDecision.askFirst);
     });
 
     test('withdrawal and airtime (no kind) are not applicable, even with a rule passed', () {

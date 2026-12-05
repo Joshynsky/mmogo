@@ -130,6 +130,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   /// The Change category button: opens the Categorize sheet for the named row, once, when it is listed.
+  /// 0.2.3 W2: after a cold start the router may hand over the id before it could check the item, so the page
+  /// checks it: an item that is unreadable or gone (or past its window) never opens the sheet; To do only.
   void _openCategorizeOnce(List<WaitingItem> items) {
     final id = widget.openCategorizeId;
     if (id == null || _categorizeOpened) return;
@@ -137,6 +139,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final open = widget.waitingActions.onCategorize;
     if (item == null || open == null) return;
     _categorizeOpened = true;
+    final kind = effectiveKind(item, _now());
+    if (kind != WaitingKind.readyToParse && kind != WaitingKind.waitingCategory) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) open(item);
     });

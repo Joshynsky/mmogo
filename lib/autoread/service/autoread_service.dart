@@ -12,6 +12,7 @@ import '../../domain/parsing/parsed_sms_fields.dart';
 import '../../domain/parsing/sms_parser.dart';
 import '../bridge/autoread_bridge.dart';
 import '../logic/held_describe.dart' show lightRead;
+import '../logic/remembered_name.dart';
 import '../logic/non_transaction.dart';
 import '../data/pending_items_store.dart';
 import '../model/held_description.dart';
@@ -86,11 +87,13 @@ class AutoReadService {
     required CodeLookup savedCodes,
     required DateTime Function() now,
     SmsParseFn? parser,
+    RememberedNameLookup? rememberedName,
   })  : _bridge = bridge,
         _store = store,
         _savedCodes = savedCodes,
         _now = now,
-        _parser = parser ?? SmsParser.parse;
+        _parser = parser ?? SmsParser.parse,
+        _remembered = rememberedName ?? rememberedNameRule;
 
   final AutoReadBridge _bridge;
   final PendingItemsStore _store;
@@ -99,7 +102,18 @@ class AutoReadService {
   final DateTime Function() _now;
   final SmsParseFn _parser;
 
+  /// 0.2.3: the remembered answer for a name (a remembered Send Money turns a parsed Pochi into Send Money).
+  final RememberedNameLookup _remembered;
+
   ParseFailure? _lastFailure;
+
+  /// The parser's fields of [body] with a remembered name answer applied ([applyRememberedName]), or null when
+  /// the text is not a recognised transaction. The body stays inside this method.
+  Future<ParsedSmsFields?> _fieldsOf(String body) async {
+    final result = _parser(body);
+    if (result is! ParseSuccess) return null;
+    return applyRememberedName(result.fields, _remembered);
+  }
 
   /// The reason for the last [ParseOutcome.couldNotRead]; null after any other
   /// outcome.
@@ -128,11 +142,7 @@ class AutoReadService {
       await _bridge.ackHeld(id, generation: await _bridge.readGeneration());
       return ParseOutcome.gone;
     }
-    final result = _parser(held.body);
-    final ParsedSmsFields? fields = switch (result) {
-      ParseSuccess(:final fields) => fields,
-      _ => null,
-    };
+    final fields = await _fieldsOf(held.body);
     if (fields == null) return _fail(ParseFailure.notRecognised);
 
     final generation = await _bridge.readGeneration();
@@ -189,11 +199,7 @@ class AutoReadService {
         await _bridge.ackHeld(id, generation: await _bridge.readGeneration());
         return const HeldInspection(HeldLook.ignored);
       }
-      final result = _parser(held.body);
-      final ParsedSmsFields? fields = switch (result) {
-        ParseSuccess(:final fields) => fields,
-        _ => null,
-      };
+      final fields = await _fieldsOf(held.body);
       if (fields == null) return HeldInspection(HeldLook.unreadable, heldAt: held.heldAt);
       final already = await _savedCodes.contains(fields.code) ||
           (await _store.list()).any((i) => i.parsed == fields);
@@ -220,8 +226,7 @@ class AutoReadService {
       if (isNonTransactionNotice(held.body)) return const HeldDetailsLook(HeldLook.ignored);
       ParsedSmsFields? fields;
       if (held.body.length <= kAutoReadMaxChars) {
-        final result = _parser(held.body);
-        if (result is ParseSuccess) fields = result.fields;
+        fields = await _fieldsOf(held.body);
       }
       if (fields != null) {
         return HeldDetailsLook(HeldLook.readable, heldAt: held.heldAt, fields: fields);

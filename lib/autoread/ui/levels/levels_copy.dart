@@ -12,7 +12,7 @@ const String kLevelsRecipientsTab = 'Remembered';
 // WORDING-DRAFT (mock)
 const String kLevelsForgetAllLabel = 'Forget all recipients';
 // WORDING-DRAFT (replaces the old airtime-only note; true for 0.2.1: Forget all clears names only)
-const String kLevelsForgetAllNote = 'Your airtime switches and levels are not affected.';
+const String kLevelsForgetAllNote = 'Your Airtime Auto-record and levels are not affected.'; // WORDING-DRAFT (0.2.3 H3; was "Your airtime switches and levels are not affected.")
 
 // WORDING-DRAFT (mock rem_helper, cut to the two 0.2.1 levels)
 const String kLevelsHelper = 'Suggested is the default and changes nothing yet. Ask first asks for one tap.';
@@ -98,10 +98,10 @@ const String kLevelsHelpReceiverRule = 'Each person or account can be Suggested 
 const String kLevelsHelpPochiRule = 'Only Pochi names you asked mmogo to remember are listed. Each can be Suggested or Ask first, with a Pochi category.';
 // WORDING-DRAFT
 const String kLevelsHelpWithdrawalsRule = 'Coming in a later version.';
-// WORDING-DRAFT (airtime has two switches instead of levels)
-const String kLevelsHelpAirtimeIntro = 'Airtime has two switches instead of levels: For myself and For another number.';
-// WORDING-DRAFT (moved from under the switches; was autoRecordExplainTap, now says both labels)
-const String kLevelsHelpAirtimeTap = 'You tap Parse on each message, then mmogo files it under the category of the switch: For myself or For another number.';
+// WORDING-DRAFT (0.2.3 H3; was "Airtime has two switches instead of levels: ...")
+const String kLevelsHelpAirtimeIntro = 'Airtime has no levels. In Set up, choose A to turn on Auto-record for For myself or For another number.';
+// WORDING-DRAFT (0.2.3 H3; was "... the category of the switch: ...")
+const String kLevelsHelpAirtimeTap = 'You tap Parse on each message, then mmogo records it under the category of that kind: For myself or For another number.';
 // WORDING-DRAFT
 const String kLevelsHelpPrivacy = 'Everything here stays on this phone. It is in your backups, so keep your backup files private. mmogo never sends it anywhere.';
 // WORDING-DRAFT (spoken name of the "?" is the page's: About this page)

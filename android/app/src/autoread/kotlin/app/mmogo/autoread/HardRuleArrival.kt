@@ -81,6 +81,9 @@ internal object HardRuleArrival {
             // push too; an open app then imports the row on its next resume (or already did). A RESUME ingest is
             // not ordered by this: ParseRunner clears the alert again if the mark went during the post (I2b).
             AutoReadBridge.onArrived()
+            // 0.2.3 H1: then the shared line decides whether the entry is recorded NOW (hand-off to the running app, or a
+            // headless write when no app is here) or simply stays queued. Does nothing while LineConfig.ENABLED is false.
+            SharedLine.queuedSignal(ctx, heldId)
         }
     }
 

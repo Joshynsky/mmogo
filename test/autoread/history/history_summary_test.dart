@@ -18,7 +18,7 @@ class _Throws implements HistoryReader {
 }
 
 void main() {
-  group('topTwoCategories (most used of the last 10)', () {
+  group('topTwoCategories (most used of the last 7)', () {
     test('most used first, at most 2', () {
       expect(topTwoCategories([3, 4, 4, 5, 4]), [4, 3]);
       expect(topTwoCategories([7]), [7]);
@@ -28,11 +28,11 @@ void main() {
       expect(topTwoCategories([9, 8, 9, 8, 1]), [9, 8]);
       expect(topTwoCategories([1, 2, 3, 4, 5]), [1, 2]);
     });
-    test('only the newest 10 count (most used, NOT most recent)', () {
-      // newest first: 1 once, 2 four times, 3 twice, then 4 six times; only the first 10 count,
-      // so 4 has 3 and wins nothing over 2 (4 would win if all 13 counted).
-      expect(topTwoCategories([1, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4]), [2, 4]);
-      expect(kHistLastRecords, 10);
+    test('only the newest 7 count (most used, NOT most recent)', () {
+      // newest first: 1 once, 2 four times, 3 twice, then 4 six times; only the first 7 count,
+      // so 4 is not seen at all (4 would win second place if all 13 counted).
+      expect(topTwoCategories([1, 2, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4]), [2, 3]);
+      expect(kHistLastRecords, 7);
     });
   });
 
@@ -95,7 +95,7 @@ void main() {
 
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('rebuild writes top 2 of the last 10 per person; the reader returns them', () async {
+    test('rebuild writes top 2 of the last 7 per person; the reader returns them', () async {
       final w = HistorySummaryWriter(rows: () async => rows);
       expect(await w.rebuild(recordReceiverDetails: true), isTrue);
       final r = SummaryHistoryReader();

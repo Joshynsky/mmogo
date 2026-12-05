@@ -37,8 +37,8 @@ Key _head(String id) => Key('whatsNewItemHead-$id');
 Key _body(String id) => Key('whatsNewItemBody-$id');
 Key _summary(String id) => Key('whatsNewItemSummary-$id');
 
-const _headIds = ['search', 'regroup', 'black', 'backups', 'ocean'];
-const _moreIds = ['home', 'samename', 'notnow', 'receiver'];
+const _headIds = ['ksh', 'pochi'];
+const _moreIds = ['editsheet', 'namenote'];
 const _ids = [..._headIds, ..._moreIds, 'privacy'];
 
 Future<_Host> _pump(
@@ -132,10 +132,10 @@ void main() {
   const autoreadOnly = kAutoReadCompiled ? null : 'run with --dart-define=MMOGO_AUTOREAD=true';
 
   group('the page, in the signed order (standard build)', () {
-    testWidgets('banner, title, intro, five headline rows, the fold, and the signed words', (tester) async {
+    testWidgets('banner, title, intro, two headline rows, the fold, and the signed words', (tester) async {
       await _pump(tester);
       expect(find.byKey(_pager), findsOneWidget);
-      expect(_text(tester, const Key('whatsNewPagerTitle')), "What's new in mmogo 0.2.2");
+      expect(_text(tester, const Key('whatsNewPagerTitle')), "What's new in mmogo 0.2.3");
       expect(_text(tester, const Key('whatsNewIntro')), 'Tap one to read it.');
       // The banner is above the title.
       expect(
@@ -150,15 +150,15 @@ void main() {
         'The guide shows how to get past that. It is separate and optional.',
       );
       expect(find.text('Read the install guide'), findsOneWidget);
-      // Folded: the five headline rows, then Privacy; the "More changes" rows are not built.
-      expect(find.byType(WhatsNewItemView), findsNWidgets(6));
-      expect(_titles(tester, _headIds), ['Search in Settings', 'Settings is regrouped', 'New black theme', 'Backups', 'Ocean looks clearer']);
+      // Folded: the two headline rows, then Privacy; the "More changes" rows are not built.
+      expect(find.byType(WhatsNewItemView), findsNWidgets(3));
+      expect(_titles(tester, _headIds), ['Ksh in any case', 'Pochi has its own place']);
       for (final id in _moreIds) {
         expect(find.byKey(_head(id)), findsNothing, reason: id);
       }
       await tester.ensureVisible(find.byKey(const Key('whatsNewMoreToggle')));
       expect(find.text('Show more changes'), findsOneWidget);
-      expect(_text(tester, const Key('whatsNewStill')), 'Everything from 0.2.1 is still here.');
+      expect(_text(tester, const Key('whatsNewStill')), 'Everything from 0.2.2 is still here.');
       // After the fold button, in order: the line, then Privacy.
       expect(
         tester.getTopLeft(find.byKey(const Key('whatsNewMoreToggle'))).dy,
@@ -169,19 +169,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Hide more changes'), findsOneWidget);
       expect(_text(tester, const Key('whatsNewMoreLabel')), 'MORE CHANGES');
-      expect(_titles(tester, _moreIds), ['Home', 'Same name, two people', 'Not now and Back', 'Record receiver details']);
-      expect(find.byType(WhatsNewItemView), findsNWidgets(10));
+      expect(_titles(tester, _moreIds), ['Edit sheet', 'Names you answer']);
+      expect(find.byType(WhatsNewItemView), findsNWidgets(5));
       await tester.tap(find.byKey(const Key('whatsNewMoreToggle')));
       await tester.pumpAndSettle();
-      expect(find.byType(WhatsNewItemView), findsNWidgets(6), reason: 'the fold closes again');
+      expect(find.byType(WhatsNewItemView), findsNWidgets(3), reason: 'the fold closes again');
     }, skip: standardOnly != null);
 
-    testWidgets('every item carries the tag "New in 0.2.2"', (tester) async {
+    testWidgets('every item carries the tag "New in 0.2.3"', (tester) async {
       await _pump(tester);
       await _showMore(tester);
       for (final id in _ids) {
         await tester.ensureVisible(find.byKey(Key('whatsNewItemTag-$id')));
-        expect(_text(tester, Key('whatsNewItemTag-$id')), 'New in 0.2.2', reason: id);
+        expect(_text(tester, Key('whatsNewItemTag-$id')), 'New in 0.2.3', reason: id);
       }
     }, skip: standardOnly != null);
 
@@ -204,7 +204,7 @@ void main() {
     testWidgets('the standard page never shows an auto-read only item or line, and no "planned" or "suggest yet" line', (tester) async {
       await _pump(tester);
       await _showMore(tester);
-      for (final id in ['autorecord', 'pause', 'suggest', 'reset', 'todo', 'fixes']) {
+      for (final id in ['alerts', 'background', 'airtime', 'last7', 'notnowalert', 'alertdetails', 'yes']) {
         expect(find.byKey(_head(id)), findsNothing, reason: id);
       }
       expect(find.textContaining('planned for the next update'), findsNothing);
@@ -216,77 +216,58 @@ void main() {
     testWidgets('the first row starts open, the others closed; each closed row shows its one-line summary', (tester) async {
       await _pump(tester);
       await _showMore(tester);
-      expect(find.byKey(_body('search')), findsOneWidget);
-      expect(find.byKey(_summary('search')), findsNothing, reason: 'open: the summary is not repeated');
+      expect(find.byKey(_body('ksh')), findsOneWidget);
+      expect(find.byKey(_summary('ksh')), findsNothing, reason: 'open: the summary is not repeated');
       for (final id in _ids.skip(1)) {
         expect(find.byKey(_body(id)), findsNothing, reason: id);
         await tester.ensureVisible(find.byKey(_summary(id)));
         expect(find.byKey(_summary(id)), findsOneWidget, reason: id);
       }
-      expect(_text(tester, _summary('black')), 'Appearance now has a Black choice.');
-      expect(_text(tester, _summary('regroup')), 'Settings is sorted into clearer groups.');
-      expect(_text(tester, _summary('backups')), 'A backup made with 0.2.2 cannot be restored by 0.2.1 or older.');
-      expect(_text(tester, _summary('ocean')), 'The Ocean look is refreshed.');
+      expect(_text(tester, _summary('pochi')), kWhatsNewPochiSummary);
+      expect(_text(tester, _summary('pochi')), 'Pochi is now separate from Send Money.');
+      expect(_text(tester, _summary('namenote')), kWhatsNewNameNoteBody);
       expect(_text(tester, _summary('privacy')), 'No permissions except internet, used only to check for updates (switchable off).');
     }, skip: standardOnly != null);
 
     testWidgets('a tap opens a row and a second tap closes it; only one row is open at a time', (tester) async {
       await _pump(tester);
-      await _toggle(tester, 'black');
-      expect(find.byKey(_body('black')), findsOneWidget);
-      expect(find.byKey(_body('search')), findsNothing, reason: 'opening a row closes the one that was open');
-      expect(find.byKey(_summary('search')), findsOneWidget);
-      await _toggle(tester, 'backups');
-      expect(find.byKey(_body('backups')), findsOneWidget);
-      expect(find.byKey(_body('black')), findsNothing);
-      await _toggle(tester, 'backups');
-      expect(find.byKey(_body('backups')), findsNothing, reason: 'tapping the open row closes it');
-      expect(find.byKey(_summary('backups')), findsOneWidget);
+      await _toggle(tester, 'pochi');
+      expect(find.byKey(_body('pochi')), findsOneWidget);
+      expect(find.byKey(_body('ksh')), findsNothing, reason: 'opening a row closes the one that was open');
+      expect(find.byKey(_summary('ksh')), findsOneWidget);
+      await _toggle(tester, 'namenote');
+      expect(find.byKey(_body('namenote')), findsOneWidget);
+      expect(find.byKey(_body('pochi')), findsNothing);
+      await _toggle(tester, 'namenote');
+      expect(find.byKey(_body('namenote')), findsNothing, reason: 'tapping the open row closes it');
+      expect(find.byKey(_summary('namenote')), findsOneWidget);
     }, skip: standardOnly != null);
 
     testWidgets('the shared items say what the signed draft says', (tester) async {
       await _pump(tester);
-      await _openRow(tester, 'black');
-      expect(_text(tester, const Key('whatsNewPara-black-0')), kWhatsNewBlackBody);
+      await _openRow(tester, 'ksh');
+      expect(_text(tester, const Key('whatsNewPara-ksh-0')), kWhatsNewKshBody);
       expect(
-        _text(tester, const Key('whatsNewPara-black-0')),
-        startsWith('Appearance now has four choices: System, Light, Dark and Black.'),
+        _text(tester, const Key('whatsNewPara-ksh-0')),
+        'mmogo used to understand only one way of writing the amount. It now reads Ksh, KSH, ksh, Kes and KES the same way.',
       );
-      await _openRow(tester, 'search');
-      expect(_text(tester, const Key('whatsNewPara-search-0')), contains('Tap the magnifier at the top right of Settings.'));
-      await _openRow(tester, 'regroup');
-      expect(_text(tester, const Key('whatsNewPara-regroup-0')), 'The order is now Look, Adding entries, Your data and About.');
-      await _openRow(tester, 'ocean');
-      expect(_text(tester, const Key('whatsNewPara-ocean-0')), endsWith('Leaf and Indigo are unchanged.'));
+      await _openRow(tester, 'pochi');
+      expect(_text(tester, const Key('whatsNewPara-pochi-0')), kWhatsNewPochiBody);
+      expect(_text(tester, const Key('whatsNewPara-pochi-0')), contains('You can still change it to Send Money.'));
+      expect(find.byKey(const Key('whatsNewPara-pochi-1')), findsNothing);
     }, skip: standardOnly != null);
 
-    testWidgets('Backups (standard): only the direction lines, no people settings, no button', (tester) async {
-      await _pump(tester);
-      await _openRow(tester, 'backups');
-      expect(
-        _text(tester, const Key('whatsNewPara-backups-0')),
-        'Backups from 0.2.1 and earlier still restore. A backup made with 0.2.2 cannot be restored by 0.2.1 or older.',
-      );
-      expect(find.byKey(const Key('whatsNewPara-backups-1')), findsNothing);
-      expect(find.textContaining("people's settings"), findsNothing);
-      expect(find.byKey(const Key('whatsNewOpenBackup')), findsNothing);
-    }, skip: standardOnly != null);
-
-    testWidgets('More changes: the four both-build lines say what the signed draft says', (tester) async {
+    testWidgets('More changes: the both-build line says what the signed draft says', (tester) async {
       await _pump(tester);
       await _showMore(tester);
-      await _openRow(tester, 'home');
-      expect(_text(tester, const Key('whatsNewPara-home-0')), contains('Entries made in the same minute stay in the order they happened.'));
-      await _openRow(tester, 'samename');
-      expect(_text(tester, const Key('whatsNewPara-samename-0')), contains('0722***555'));
-      await _openRow(tester, 'notnow');
-      expect(_text(tester, const Key('whatsNewPara-notnow-0')), contains('Android Back closes the keyboard first.'));
-      await _openRow(tester, 'receiver');
-      expect(_text(tester, const Key('whatsNewPara-receiver-0')), contains('Forget all and Delete data still erase them.'));
+      await _openRow(tester, 'namenote');
+      expect(_text(tester, const Key('whatsNewPara-namenote-0')), kWhatsNewNameNoteBody);
+      expect(_text(tester, const Key('whatsNewPara-namenote-0')), endsWith('It is not shared.'));
     }, skip: standardOnly != null);
 
     test('the Updates entry body is the signed line (standard)', () {
-      expect(whatsNewEntryBody(), "Black, search in Settings, a regrouped Settings, and backups that keep people's settings.");
+      expect(whatsNewEntryBody(), kWhatsNewEntryBody);
+      expect(whatsNewEntryBody(), 'Ksh in any case, Pochi names, and small fixes.');
     }, skip: standardOnly != null);
 
     testWidgets('Privacy: the signed sentence in bold, then the rules line; sign-off last; no expander', (tester) async {
@@ -347,7 +328,7 @@ void main() {
 
     testWidgets('system Back closes the page and returns false (unseen), at any scroll position', (tester) async {
       final host = await _pump(tester);
-      await _toggle(tester, 'search');
+      await _toggle(tester, 'pochi');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byKey(_pager), findsNothing);
@@ -375,7 +356,7 @@ void main() {
   group('the Settings route button (injected, pushed over the page)', () {
     testWidgets('Open in Settings opens the stub route; Back returns to the same page and rows; nothing is marked', (tester) async {
       final host = await _pump(tester);
-      await _openRow(tester, 'autorecord');
+      await _openRow(tester, 'airtime');
       await tester.ensureVisible(find.byKey(const Key('whatsNewCalSettings')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('whatsNewCalSettings')));
@@ -385,7 +366,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byKey(_pager), findsOneWidget);
-      expect(find.byKey(_body('autorecord')), findsOneWidget);
+      expect(find.byKey(_body('airtime')), findsOneWidget);
       expect(host.result, isNull);
     }, skip: autoreadOnly != null);
   });
@@ -425,7 +406,7 @@ void main() {
 
     testWidgets('dark: the row text contrasts with the row surface (4.5:1)', (tester) async {
       await _pump(tester, dark: true);
-      await _openRow(tester, 'search');
+      await _openRow(tester, 'ksh');
       final palette = AppPalette.of(tester.element(find.byKey(_pager)));
       expect(palette.brightness, Brightness.dark);
       double ratio(Color a, Color b) {
@@ -434,8 +415,8 @@ void main() {
         return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
       }
 
-      final body = tester.widget<Text>(find.byKey(const Key('whatsNewPara-search-0'))).style!.color!;
-      final title = tester.widget<Text>(find.byKey(const Key('whatsNewItemTitle-search'))).style!.color!;
+      final body = tester.widget<Text>(find.byKey(const Key('whatsNewPara-ksh-0'))).style!.color!;
+      final title = tester.widget<Text>(find.byKey(const Key('whatsNewItemTitle-ksh'))).style!.color!;
       expect(ratio(palette.card, body), greaterThan(4.5));
       expect(ratio(palette.card, title), greaterThan(4.5));
       final bannerInk = tester.widget<Text>(find.byKey(const Key('whatsNewBannerBody'))).style!.color!;
@@ -447,15 +428,15 @@ void main() {
     testWidgets('each row header is a button that says whether it is expanded, and follows a tap', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester);
-      expect(tester.getSemantics(find.byKey(_head(kAutoReadCompiled ? 'autorecord' : 'search'))).flagsCollection.isExpanded, ui.Tristate.isTrue);
-      await tester.ensureVisible(find.byKey(_head('black')));
-      final closed = tester.getSemantics(find.byKey(_head('black')));
+      expect(tester.getSemantics(find.byKey(_head(kAutoReadCompiled ? 'alerts' : 'ksh'))).flagsCollection.isExpanded, ui.Tristate.isTrue);
+      await tester.ensureVisible(find.byKey(_head('pochi')));
+      final closed = tester.getSemantics(find.byKey(_head('pochi')));
       expect(closed.flagsCollection.isButton, isTrue);
       expect(closed.flagsCollection.isExpanded, ui.Tristate.isFalse);
-      expect(closed.label, contains('New black theme'));
-      expect(closed.label, contains(kWhatsNewBlackSummary));
-      await _toggle(tester, 'black');
-      expect(tester.getSemantics(find.byKey(_head('black'))).flagsCollection.isExpanded, ui.Tristate.isTrue);
+      expect(closed.label, contains('Pochi has its own place'));
+      expect(closed.label, contains(kWhatsNewPochiSummary));
+      await _toggle(tester, 'pochi');
+      expect(tester.getSemantics(find.byKey(_head('pochi'))).flagsCollection.isExpanded, ui.Tristate.isTrue);
       handle.dispose();
     });
 
@@ -470,20 +451,21 @@ void main() {
     testWidgets('the number badge and the chevron are not spoken', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester);
-      await tester.ensureVisible(find.byKey(_head('backups')));
-      final label = tester.getSemantics(find.byKey(_head('backups'))).label;
-      expect(label, isNot(contains('4')), reason: 'backups is item 4; the badge is not spoken');
+      await tester.ensureVisible(find.byKey(_head('pochi')));
+      final label = tester.getSemantics(find.byKey(_head('pochi'))).label;
+      expect(label, isNot(startsWith('2')), reason: 'pochi is item 2; the badge is not spoken');
+      expect(label, isNot(contains('2 ')), reason: 'no badge number before the title');
       expect(label, contains(kWhatsNewTagNew), reason: 'the origin tag is spoken');
       handle.dispose();
     });
 
     test('the title is a fixed constant, not the app version', () {
-      expect(kWhatsNewPagerVersion, '0.2.2');
+      expect(kWhatsNewPagerVersion, '0.2.3');
     });
   });
 
   group('the auto-read build (flag on)', () {
-    testWidgets('banner, nine headline rows, the fold of six, and its signed Privacy item', (tester) async {
+    testWidgets('banner, five headline rows, the fold of five, and its signed Privacy item', (tester) async {
       await _pump(tester);
       expect(_text(tester, const Key('whatsNewBannerHead')), 'This is the auto-read version of mmogo');
       expect(
@@ -494,78 +476,61 @@ void main() {
       );
       expect(find.text('Open the install guide'), findsOneWidget);
       expect(_text(tester, const Key('whatsNewIntro')), kWhatsNewIntro);
-      expect(find.byType(WhatsNewItemView), findsNWidgets(10), reason: 'nine headline rows and Privacy; the fold is closed');
-      expect(_titles(tester, ['autorecord', 'pause', 'suggest', 'reset', 'search', 'regroup', 'black', 'backups', 'ocean']), [
-        'Auto-record',
-        'Pause all Auto-record',
-        'Suggested categories',
-        'Reset and Forget',
-        'Search in Settings',
-        'Settings is regrouped',
-        'New black theme',
-        "Backups keep people's settings",
-        'Ocean looks clearer',
+      expect(find.byType(WhatsNewItemView), findsNWidgets(6), reason: 'five headline rows and Privacy; the fold is closed');
+      expect(_titles(tester, ['alerts', 'background', 'ksh', 'pochi', 'airtime']), [
+        'Alerts',
+        'Auto-record with mmogo closed',
+        'Ksh in any case',
+        'Pochi has its own place',
+        'Airtime',
       ]);
       await _showMore(tester);
-      expect(_titles(tester, ['home', 'samename', 'notnow', 'receiver', 'todo', 'fixes']), [
-        'Home',
-        'Same name, two people',
-        'Not now and Back',
-        'Record receiver details',
-        'To do page',
-        'Fixes',
+      expect(_titles(tester, ['last7', 'notnowalert', 'alertdetails', 'paybill', 'editsheet', 'namenote']), [
+        'Last 7 payments',
+        'Not now',
+        'Alert details',
+        'Paybill',
+        'Edit sheet',
+        'Names you answer',
       ]);
-      expect(find.byType(WhatsNewItemView), findsNWidgets(16));
+      expect(find.byType(WhatsNewItemView), findsNWidgets(12));
       await tester.ensureVisible(find.byKey(const Key('whatsNewItemTag-privacy')));
-      expect(_text(tester, const Key('whatsNewItemTag-privacy')), 'New in 0.2.2');
-      expect(find.byKey(_body('autorecord')), findsOneWidget, reason: 'the first row starts open');
+      expect(_text(tester, const Key('whatsNewItemTag-privacy')), 'New in 0.2.3');
+      expect(find.byKey(_body('alerts')), findsOneWidget, reason: 'the first row starts open');
       await _openRow(tester, 'privacy');
       final privacy = _text(tester, const Key('whatsNewPara-privacy-0'));
       expect(privacy, 'This version asks for SMS and notification permission. Your messages stay on this phone.');
       expect(privacy, kWhatsNewPrivacyAutoReadBody);
       expect(privacy, isNot(contains(kPrivacySentenceStandard)));
-      expect(
-        _text(tester, const Key('whatsNewPara-privacy-1')),
-        kWhatsNewPrivacyRules,
-      );
+      expect(_text(tester, const Key('whatsNewPara-privacy-1')), kWhatsNewPrivacyRules);
     }, skip: autoreadOnly != null);
 
-    testWidgets('Backups (auto-read) has the people settings, the direction lines and the Keep it? paragraph', (tester) async {
+    testWidgets('the auto-read items say what the signed draft says', (tester) async {
       await _pump(tester);
-      await _openRow(tester, 'backups');
-      expect(
-        _text(tester, const Key('whatsNewPara-backups-0')),
-        "A backup now holds each person's level, limit and category suggestions. "
-        "Backups from 0.2.1 and earlier still restore, without people's settings. "
-        'A backup made with 0.2.2 cannot be restored by 0.2.1 or older.',
-      );
-      expect(_text(tester, const Key('whatsNewPara-backups-1')), contains('"Keep it?", with Keep and Turn off.'));
-    }, skip: autoreadOnly != null);
-
-    testWidgets('Auto-record, Pause, Suggested categories and Reset say what the signed draft says', (tester) async {
-      await _pump(tester);
-      await _openRow(tester, 'regroup');
-      expect(_text(tester, const Key('whatsNewPara-regroup-0')), contains('Look, Adding entries, Reading messages, Auto-record, Your data and About.'));
-      await _openRow(tester, 'autorecord');
-      expect(_text(tester, const Key('whatsNewPara-autorecord-0')), contains('Paybill always asks first.'));
-      expect(
-        _text(tester, const Key('whatsNewPara-autorecord-1')),
-        'You get a pop-up when a message arrives. The entry is added the next time you open mmogo.',
-      );
-      expect(_text(tester, const Key('whatsNewPara-autorecord-2')), contains('To stop it, change their level or pause.'));
+      await _openRow(tester, 'alerts');
+      expect(_text(tester, const Key('whatsNewPara-alerts-0')), kWhatsNewAlertsBody);
+      await _openRow(tester, 'background');
+      expect(_text(tester, const Key('whatsNewPara-background-0')), endsWith('It is never recorded twice.'));
+      await _openRow(tester, 'airtime');
+      expect(_text(tester, const Key('whatsNewPara-airtime-0')), kWhatsNewAirtimeBody);
       expect(find.text('Open in Settings'), findsOneWidget);
-      await _openRow(tester, 'pause');
-      expect(_text(tester, const Key('whatsNewPara-pause-0')), endsWith('Your settings are kept.'));
-      await _openRow(tester, 'suggest');
-      expect(_text(tester, const Key('whatsNewPara-suggest-0')), contains('in their last 10 payments'));
-      await _openRow(tester, 'reset');
-      expect(_text(tester, const Key('whatsNewPara-reset-0')), endsWith('Nothing already recorded changes.'));
+      await _openRow(tester, 'last7');
+      expect(_text(tester, const Key('whatsNewPara-last7-0')), kWhatsNewLast7Body);
+      await _openRow(tester, 'notnowalert');
+      expect(_text(tester, const Key('whatsNewPara-notnowalert-0')), kWhatsNewNotNowAlertBody);
+      await _openRow(tester, 'alertdetails');
+      expect(_text(tester, const Key('whatsNewPara-alertdetails-0')), kWhatsNewAlertDetailsBody);
+      await _openRow(tester, 'paybill');
+      expect(_text(tester, const Key('whatsNewPara-paybill-0')), kWhatsNewPaybillBody);
+      await _openRow(tester, 'editsheet');
+      expect(_text(tester, const Key('whatsNewPara-editsheet-0')), kWhatsNewEditSheetBody);
+      expect(_text(tester, const Key('whatsNewPara-editsheet-1')), kWhatsNewEditSheetRuleBody);
     }, skip: autoreadOnly != null);
 
     testWidgets('R13 (F4): "Open in Settings" is a real button, 44 px high, not a link', (tester) async {
       final h = tester.ensureSemantics();
       await _pump(tester);
-      await _openRow(tester, 'autorecord');
+      await _openRow(tester, 'airtime');
       const k = Key('whatsNewCalSettings');
       await tester.ensureVisible(find.byKey(k));
       await tester.pumpAndSettle();
@@ -578,17 +543,9 @@ void main() {
       h.dispose();
     }, skip: autoreadOnly != null);
 
-    testWidgets('no line anywhere says Auto-record is planned or that Suggested does not suggest yet', (tester) async {
-      await _pump(tester);
-      for (final id in ['autorecord', 'pause', 'suggest', 'reset']) {
-        await _openRow(tester, id);
-      }
-      expect(find.textContaining('planned for the next update'), findsNothing);
-      expect(find.textContaining('does not suggest categories yet'), findsNothing);
-      expect(
-        whatsNewEntryBody(),
-        "Black, search in Settings, a regrouped Settings, and backups that keep people's settings. Auto-record for people you choose.",
-      );
+    test('the Updates entry body is the auto-read line', () {
+      expect(whatsNewEntryBody(), kWhatsNewAutoEntry);
+      expect(whatsNewEntryBody(), 'Fixes for alerts, Ksh in any case, Pochi names, and Auto-record that works with mmogo closed.');
     }, skip: autoreadOnly != null);
   });
 }

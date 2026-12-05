@@ -9,49 +9,56 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/fake_analytics_db.dart';
 
-AnalyticsTransactionRow _row(String type, String category) => AnalyticsTransactionRow(
-  id: 9,
-  displayCode: 'SAMPLEED01',
-  sourceType: type,
-  amountCents: 10000,
-  counterpartyLabel: type == 'AIRTIME' ? 'Sample Network' : 'MARY WANJIKU',
-  counterpartyPhone: null,
-  paybillAccountNumber: null,
-  classificationId: 14,
-  classificationName: category,
-  occurredAt: DateTime(2026, 11, 1, 15, 20),
-  transactionCostCents: 0,
-  fromMessage: type == 'AIRTIME',
-);
+AnalyticsTransactionRow _row(String type, String category) =>
+    AnalyticsTransactionRow(
+      id: 9,
+      displayCode: 'SAMPLEED01',
+      sourceType: type,
+      amountCents: 10000,
+      counterpartyLabel: type == 'AIRTIME' ? 'Sample Network' : 'MARY WANJIKU',
+      counterpartyPhone: null,
+      paybillAccountNumber: null,
+      classificationId: 14,
+      classificationName: category,
+      occurredAt: DateTime(2026, 11, 1, 15, 20),
+      transactionCostCents: 0,
+      fromMessage: type == 'AIRTIME',
+    );
 
 Object? _result;
 
-Future<void> _open(WidgetTester t, AnalyticsTransactionRow row, {double scale = 1.0}) async {
+Future<void> _open(
+  WidgetTester t,
+  AnalyticsTransactionRow row, {
+  double scale = 1.0,
+}) async {
   t.view.physicalSize = const Size(400, 3000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   _result = null;
   await t.pumpWidget(
     MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-        child: Scaffold(
-          body: Builder(
-            builder: (ctx) => TextButton(
-              onPressed: () async {
-                _result = await showModalBottomSheet<Object>(
-                  context: ctx,
-                  isScrollControlled: true,
-                  builder: (_) => AnalyticsEditSheet(
-                    db: FakeAnalyticsDb(const []),
-                    tx: row,
-                    palette: AppPalette.light,
-                    lockMessageFields: true,
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
+      // F7: the scale goes above the Navigator so the sheet (its own route) really gets it.
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () async {
+              _result = await showModalBottomSheet<Object>(
+                context: ctx,
+                isScrollControlled: true,
+                builder: (_) => AnalyticsEditSheet(
+                  db: FakeAnalyticsDb(const []),
+                  tx: row,
+                  palette: AppPalette.light,
+                  lockMessageFields: true,
+                ),
+              );
+            },
+            child: const Text('open'),
           ),
         ),
       ),
@@ -67,12 +74,21 @@ void main() {
   for (final name in ['For myself', 'For another number']) {
     testWidgets('edit_sheet_airtime_category_read_only ($name)', (t) async {
       await _open(t, _row('AIRTIME', name));
-      expect(find.byKey(const Key('editClassificationReadOnly')), findsOneWidget);
+      expect(
+        find.byKey(const Key('editClassificationReadOnly')),
+        findsOneWidget,
+      );
       expect(find.text(name), findsOneWidget);
-      expect(find.byKey(const Key('editChooseClassificationButton')), findsNothing);
+      expect(
+        find.byKey(const Key('editChooseClassificationButton')),
+        findsNothing,
+      );
       expect(find.byKey(const Key('editClassificationChosen')), findsNothing);
       // The other kind is never offered anywhere in the sheet.
-      expect(find.text(name == 'For myself' ? 'For another number' : 'For myself'), findsNothing);
+      expect(
+        find.text(name == 'For myself' ? 'For another number' : 'For myself'),
+        findsNothing,
+      );
       // Saving keeps the category id as it was.
       await t.ensureVisible(find.byKey(const Key('editSaveButton')));
       await t.tap(find.byKey(const Key('editSaveButton')));
@@ -81,15 +97,24 @@ void main() {
     });
   }
 
-  testWidgets('edit_sheet_airtime_category_read_only at large text scale does not overflow', (t) async {
-    await _open(t, _row('AIRTIME', 'For another number'), scale: 2.0);
-    expect(find.byKey(const Key('editClassificationReadOnly')), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'edit_sheet_airtime_category_read_only at large text scale does not overflow',
+    (t) async {
+      await _open(t, _row('AIRTIME', 'For another number'), scale: 2.0);
+      expect(
+        find.byKey(const Key('editClassificationReadOnly')),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('edit_sheet_non_airtime_category_picker_unchanged', (t) async {
     await _open(t, _row('SEND_MONEY', 'Family/Friends'));
-    expect(find.byKey(const Key('editChooseClassificationButton')), findsOneWidget);
+    expect(
+      find.byKey(const Key('editChooseClassificationButton')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('editClassificationChosen')), findsOneWidget);
     expect(find.byKey(const Key('editClassificationReadOnly')), findsNothing);
   });

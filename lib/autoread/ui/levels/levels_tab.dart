@@ -1,14 +1,15 @@
 /// §AUTOREAD.LEVELS.TAB: the second tab of the Remembered page ("Suggest and auto-record"), 0.2.2 item 2
 /// redesign (mock-remembered-v2 page-all / page-open / page-auto / page-paused / page-empty / page-end):
 /// the pause switch pinned at the top, then (scrolling) the restore review line, the people in folded
-/// groups by level (levels_groups.dart: Auto-record open at start, opening one closes the other), then the
-/// airtime switches; the bottom bar pinned at the bottom (it gets the Set up action). No chips, no search
+/// groups by level (levels_groups.dart: Auto-record open at start, opening one closes the other); a SET airtime
+/// kind is a row inside the Auto-record group (0.2.3 item 7: no airtime switches on this page; with nothing set a
+/// one-line hint says where to set it); the bottom bar pinned at the bottom (it gets the Set up action). No chips, no search
 /// and no paused banner on this page. Named slots (null = nothing drawn) take the pause switch, the bottom
 /// bar, the review line and the Set up action; the integration slice fills them. With Record receiver
 /// details OFF the tab is ONE card (levels_details_off_card.dart) and draws no slots. The tab reloads when
 /// it comes back from Settings or from Set up, and when the app is resumed (B-8). Composition only: every
-/// part is its own widget in this folder. Without [LevelsDeps] (no rules store wired) only the airtime
-/// switches show.
+/// part is its own widget in this folder. Without [LevelsDeps] (no rules store wired) only the set airtime
+/// rows show.
 /// The person's sheet save: `_save` delegates to saveLevelChoice (level_sheet_open.dart). The page object
 /// with the Forget all hooks is levels_extra_tab.dart (exported here, so importers keep this path).
 library;
@@ -19,11 +20,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../domain/format/source_types.dart' show sourceTypeName;
 import '../../../ui/theme/app_colors.dart';
 import '../../logic/airtime_auto.dart';
 import '../../rules/rule_model.dart';
-import 'airtime_switches.dart';
+import 'airtime_kinds.dart';
+import 'airtime_rule_row.dart';
+import 'airtime_rule_sheet.dart';
 import 'hard_rule_copy.dart';
 import 'hard_rule_ports.dart' show autoRecordUi;
 import 'level_sheet.dart';
@@ -51,8 +53,9 @@ class LevelsSlots {
   /// The restore review line, first in the scrolling list.
   final WidgetBuilder? reviewLine;
 
-  /// Opens the Set up sheet (null = no Set up). The tab reloads when it completes.
-  final Future<void> Function(BuildContext context)? onSetUp;
+  /// Opens the Set up sheet (null = no Set up); it gets the tab's airtime controller for the A chip. The tab
+  /// reloads when it completes.
+  final Future<void> Function(BuildContext context, AirtimeAutoController airtime)? onSetUp;
 }
 
 /// Below this height the pause switch scrolls with the list instead of being pinned (large text on a
@@ -158,10 +161,6 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
         _detailsOff = off;
         _loaded = true;
         _failed = false;
-        if (!_openSet && !off && _people.isNotEmpty) {
-          _open = initialOpenGroup(_people);
-          _openSet = true;
-        }
       });
     } catch (_) {
       if (!mounted || gen != _gen) return;
@@ -201,8 +200,23 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
         onSave: (l, c, {ceilingCents}) => _save(x, l, c, ceilingCents));
   }
 
+  /// The airtime row's tap: its rule sheet (the controller's switches change; the rows follow it).
+  Future<void> _openAirtime(AirtimeKind k) => showAirtimeRuleSheet(context, widget.controller, k);
+
+  /// The set airtime kinds as rows of the Auto-record group.
+  List<Widget> _airtimeRows() => [
+        for (final k in airtimeKindsSet(widget.controller))
+          AirtimeRuleRow(kind: k, paused: _hard && _paused, onTap: () => _openAirtime(k)),
+      ];
+
+  /// The open group: the user's once they have tapped a header; before that the start group (Auto-record when
+  /// anybody or an airtime kind is on it, else Ask first, else none). Read from the live state, because the airtime
+  /// switches load after the first frame.
+  RuleLevel? _openNow(bool airtimeSet) =>
+      _openSet ? _open : (_loaded && !_detailsOff ? initialOpenGroup(_people, airtimeSet: airtimeSet) : null);
+
   void _toggle(RuleLevel l) => setState(() {
-        _open = toggledGroup(_open, l);
+        _open = toggledGroup(_openNow(airtimeKindsSet(widget.controller).isNotEmpty), l);
         _openSet = true;
       });
 
@@ -217,7 +231,7 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
     final open = widget.slots.onSetUp;
     if (open == null) return null;
     return () async {
-      await open(context);
+      await open(context, widget.controller);
       _refresh();
     };
   }
@@ -226,11 +240,21 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final d = widget.deps;
+    return ListenableBuilder(listenable: widget.controller, builder: (context, _) => _body(context, p, d));
+  }
+
+  Widget _body(BuildContext context, AppPalette p, LevelsDeps? d) {
+    final air = _airtimeRows();
+    final airSet = air.isNotEmpty;
     if (d == null) {
       return ListView(
         key: const Key('levelsTab'),
         padding: const EdgeInsets.only(bottom: 16),
-        children: [AirtimeSwitches(controller: widget.controller)],
+        children: [
+          if (airSet)
+            LevelsGroups(
+                people: const [], open: _openNow(airSet), onToggle: _toggle, rowBuilder: (_) => const SizedBox.shrink(), airtimeRows: air),
+        ],
       );
     }
     final slots = widget.slots;
@@ -256,13 +280,14 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
               ),
             if (_failed)
               _note(p, kLevelsLoadFailed, const Key('levelsFailed'))
-            else if (_loaded && _people.isEmpty)
+            else if (_loaded && _people.isEmpty && !airSet)
               _note(p, _hard ? kHardPageFirstTime : kLevelsEmpty, const Key('levelsEmpty'), center: _hard)
             else if (_loaded)
               LevelsGroups(
                 people: _people,
-                open: _open,
+                open: _openNow(airSet),
                 onToggle: _toggle,
+                airtimeRows: air,
                 rowBuilder: (x) => LevelsPersonRow(
                   key: Key('levelRow.${x.type.code}.${x.key}'),
                   person: x,
@@ -271,9 +296,16 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
                   onLevelTap: () => _openSheet(x),
                 ),
               ),
+            // 0.2.3 item 7 (PM Q3): with no airtime kind set, one line says where it is set up.
+            if (_loaded && !_failed && !airSet && slots.onSetUp != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                child: Text(kAirtimeMainHint,
+                    key: const Key('airtimeMainHint'),
+                    textAlign: _people.isEmpty ? TextAlign.center : TextAlign.start,
+                    style: TextStyle(fontSize: 13, height: 1.4, color: p.mutedInk)),
+              ),
           ],
-          _airtimeHeader(p),
-          AirtimeSwitches(controller: widget.controller),
         ],
       );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,19 +315,6 @@ class _LevelsTabState extends State<LevelsTab> with WidgetsBindingObserver {
       ]);
     });
   }
-
-  /// The airtime switches' own heading (the type name, as the old Airtime chip said).
-  Widget _airtimeHeader(AppPalette p) => Semantics(
-        header: true,
-        label: sourceTypeName('AIRTIME'),
-        excludeSemantics: true,
-        child: Padding(
-          key: const Key('levelsAirtimeHeader'),
-          padding: const EdgeInsets.fromLTRB(16, 18, 14, 4),
-          child: Text(sourceTypeName('AIRTIME').toUpperCase(),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: p.mutedInk)),
-        ),
-      );
 
   /// A one-line state of the list (failed, nobody yet); a live region so a screen reader hears it.
   Widget _note(AppPalette p, String text, Key key, {bool center = false}) => Padding(

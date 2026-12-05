@@ -54,7 +54,7 @@ Future<void> _openItem(WidgetTester tester, String id, Key link) async {
 void main() {
   testWidgets('Auto-record link: Back from Settings returns to the same item, open, at the same scroll place', (tester) async {
     final targets = await _pumpHome(tester);
-    await _openItem(tester, 'autorecord', const Key('whatsNewCalSettings'));
+    await _openItem(tester, 'airtime', const Key('whatsNewCalSettings'));
     final before = _offset(tester);
     await tester.tap(find.byKey(const Key('whatsNewCalSettings')));
     await tester.pumpAndSettle();
@@ -64,7 +64,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('whatsNewPager')), findsOneWidget);
-    expect(find.byKey(const Key('whatsNewItemBody-autorecord')), findsOneWidget, reason: 'the item is still open');
+    expect(find.byKey(const Key('whatsNewItemBody-airtime')), findsOneWidget, reason: 'the item is still open');
     expect(_offset(tester), before, reason: 'not back at the top');
     expect(tester.getTopLeft(find.byKey(const Key('whatsNewCalSettings'))).dy, inInclusiveRange(0, 700));
     // Back once more closes the page itself.

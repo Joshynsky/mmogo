@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mmogo/ui/widgets/pill_toast.dart';
 import 'package:mmogo/data/prefs/recipient_memory.dart';
+import 'package:mmogo/ui/screens/add/name_only_ask.dart' show kNameOnlyKeptNote;
 import 'package:mmogo/domain/parsing/name_only_resolver.dart';
 import 'package:mmogo/domain/parsing/parsed_sms_fields.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +90,15 @@ Future<void> _saveWithChip(WidgetTester tester, int chip) async {
   await reviewAndConfirm(tester);
 }
 
+/// 0.2.3 F3: a name-only message with no remembered answer fills as Pochi at
+/// once; Change is the way to the ask. Pastes it and opens the ask.
+Future<void> _pasteThenChange(WidgetTester tester) async {
+  await pasteSms(tester, _nameOnlySms);
+  await _tap(tester, 'addAskChangeButton');
+}
+
+const _defaultPochiLine = 'No phone number, so read as Pochi';
+
 Future<void> _dismissWithBack(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
   await settle(tester);
@@ -98,30 +108,48 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('NO4 name-only ask', () {
-    testWidgets('a name-only message with a memory miss fills the type-free fields, closes the paste sheet and opens the ask',
+    testWidgets('F3: a name-only message with a memory miss fills as Pochi at once (no ask), Change available, nothing remembered',
         (tester) async {
-      final mem = _RecMemory();
-      await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: mem);
+      final db = FakeAddDb();
+      final mem = _RecMemory(db: db);
+      await pumpAdd(tester, db, captureReceiver: true, memory: mem);
       await pasteSms(tester, _nameOnlySms);
       expect(mem.lookups, [_janeKey]);
-      expect(find.byKey(const Key('addPasteTextField')), findsNothing, reason: 'the ask opens AFTER the paste sheet closes');
-      expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
-      expect(find.text('Is Jane Sample on Pochi or Send Money?'), findsOneWidget);
-      expect(find.text('This message has a name but no phone number, so we can’t tell. Choose one.'), findsOneWidget);
-      // Behind the ask the form already holds the type-free fields.
+      expect(find.byKey(const Key('addPasteTextField')), findsNothing);
+      expect(find.byKey(const Key('addAskSheet')), findsNothing, reason: 'F3: no ask on a miss');
+      expect(find.byKey(const Key('addAskAwait')), findsNothing);
       expect(find.byKey(const Key('addFilledStrip')), findsOneWidget);
       expect(_text(tester, 'addAmountField'), '100.00');
       expect(_text(tester, 'addCodeField'), 'TXA3B4C5D6');
+      expect(_pillOpen('Pochi'), findsOneWidget);
+      expect(find.text(_defaultPochiLine), findsOneWidget);
+      expect(find.byKey(const Key('addAskChangeButton')), findsOneWidget);
+      expect(_text(tester, 'addReceiverNameField'), 'Jane Sample');
+      await _saveWithChip(tester, 110);
+      final row = db.insertedTransactions.single;
+      expect(row['source_type'], _pochi);
+      expect(row['counterparty_label'], 'Jane Sample');
+      expect(row['counterparty_phone'], isNull);
+      expect(mem.remembered, isEmpty, reason: 'the default is not the user answer; nothing is remembered');
+    });
+
+    testWidgets('F3: Change on the default opens the first-choice ask (title, body, tick ON)', (tester) async {
+      await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory());
+      await _pasteThenChange(tester);
+      expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
+      expect(find.text('Is Jane Sample on Pochi or Send Money?'), findsOneWidget);
+      expect(find.text('This message has a name but no phone number, so we can’t tell. Choose one.'), findsOneWidget);
+      expect(find.text('Remember this choice for Jane Sample'), findsOneWidget);
     });
 
     testWidgets('choosing Pochi fills as Pochi: the name is the label, the marker says Chosen', (tester) async {
       final db = FakeAddDb();
       await pumpAdd(tester, db, captureReceiver: true, memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       expect(find.byKey(const Key('addAskSheet')), findsNothing);
       expect(_pillOpen('Pochi'), findsOneWidget);
-      expect(find.text('Chosen · Pochi'), findsOneWidget);
+      expect(find.text('Chosen · Pochi'), findsOneWidget, reason: 'confirming the default makes it a choice');
       expect(_text(tester, 'addReceiverNameField'), 'Jane Sample');
       expect(find.byKey(const Key('addSendMoneyNameNote')), findsNothing);
       await _saveWithChip(tester, 110);
@@ -135,9 +163,10 @@ void main() {
     testWidgets('choosing Send Money prefills the name, shows the note, and needs a phone or the tick off', (tester) async {
       final db = FakeAddDb();
       await pumpAdd(tester, db, captureReceiver: true, memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskSendMoney');
       expect(_pillOpen('Send Money'), findsOneWidget);
+      expect(find.text('Chosen · Send Money'), findsOneWidget);
       expect(_text(tester, 'addReceiverNameField'), 'Jane Sample');
       expect(
         find.text('Send Money keeps a name only with a phone number. Add the phone below, or untick '
@@ -159,7 +188,7 @@ void main() {
     testWidgets('with a phone typed, Send Money keeps name and phone', (tester) async {
       final db = FakeAddDb();
       await pumpAdd(tester, db, captureReceiver: true, memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskSendMoney');
       await tester.enterText(find.byKey(const Key('addReceiverSubField')), '0712345678');
       await settle(tester);
@@ -170,11 +199,12 @@ void main() {
     });
 
     for (final how in ['Back', 'scrim', 'Esc', 'swipe down']) {
-      testWidgets('closing the ask by $how: type-free fields stay, the line and Choose stay, Review is off, nothing picked',
+      testWidgets('F3: closing the ask (opened by Change) by $how changes nothing: still the default Pochi',
           (tester) async {
         final mem = _RecMemory();
         await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: mem);
-        await pasteSms(tester, _nameOnlySms);
+        await _pasteThenChange(tester);
+        expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
         switch (how) {
           case 'Back':
             await _dismissWithBack(tester);
@@ -189,51 +219,41 @@ void main() {
             await settle(tester);
         }
         expect(find.byKey(const Key('addAskSheet')), findsNothing);
-        // Still on Add (Back closed only the ask).
+        // Still on Add (Back closed only the ask), still the default Pochi.
         expect(find.byKey(const Key('addFilledStrip')), findsOneWidget);
-        expect(find.byKey(const Key('addAskAwait')), findsOneWidget);
-        expect(find.text('Choose Pochi or Send Money.'), findsWidgets);
+        expect(find.byKey(const Key('addAskAwait')), findsNothing);
+        expect(find.text(_defaultPochiLine), findsOneWidget);
+        expect(_pillOpen('Pochi'), findsOneWidget);
         expect(_text(tester, 'addAmountField'), '100.00');
         expect(_text(tester, 'addCodeField'), 'TXA3B4C5D6');
-        // Receiver and Category stay hidden, Review is off, no pill is open.
-        expect(find.byKey(const Key('addCaptureCheckbox')), findsNothing);
-        expect(find.byKey(const Key('addCategoryChip_101')), findsNothing);
-        expect(reviewEnabled(tester), isFalse);
-        for (final n in ['Send Money', 'Pochi', 'Paybill', 'Buy Goods', 'Withdrawal', 'Airtime']) {
-          expect(_pillOpen(n), findsNothing, reason: n);
-        }
-        // The pills are inert.
-        await tester.ensureVisible(find.byKey(const Key('addTypePill_BUY_GOODS')));
-        await tester.tap(find.byKey(const Key('addTypePill_BUY_GOODS')));
-        await settle(tester);
-        expect(_pillOpen('Buy Goods'), findsNothing);
         expect(mem.remembered, isEmpty);
-        // Choose reopens the ask; choosing then works.
-        await _tap(tester, 'addAskChooseButton');
+        // Change reopens the ask; choosing then works.
+        await _tap(tester, 'addAskChangeButton');
         expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
-        await _tap(tester, 'addAskPochi');
-        expect(_pillOpen('Pochi'), findsOneWidget);
-        expect(find.byKey(const Key('addAskAwait')), findsNothing);
+        await _tap(tester, 'addAskSendMoney');
+        expect(_pillOpen('Send Money'), findsOneWidget);
+        expect(find.text('Chosen · Send Money'), findsOneWidget);
       });
     }
 
-    testWidgets('a lookup error counts as a miss: the ask opens', (tester) async {
+    testWidgets('a lookup error counts as a miss: F3 fills as Pochi by default', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory(lookupThrows: true));
       await pasteSms(tester, _nameOnlySms);
-      expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
+      expect(find.byKey(const Key('addAskSheet')), findsNothing);
+      expect(find.text(_defaultPochiLine), findsOneWidget);
+      expect(_pillOpen('Pochi'), findsOneWidget);
     });
 
     testWidgets('Start over clears the ask state; a new parse clears it too', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory());
       await pasteSms(tester, _nameOnlySms);
-      await _dismissWithBack(tester);
-      expect(find.byKey(const Key('addAskAwait')), findsOneWidget);
+      expect(find.byKey(const Key('addAskMarker')), findsOneWidget);
       await _tap(tester, 'addStartOverButton');
-      expect(find.byKey(const Key('addAskAwait')), findsNothing);
+      expect(find.byKey(const Key('addAskMarker')), findsNothing);
       expect(find.byKey(const Key('addFilledStrip')), findsNothing);
       expect(_pillOpen('Send Money'), findsOneWidget);
       // Choose, then paste something else: the marker is gone.
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       expect(find.byKey(const Key('addAskMarker')), findsOneWidget);
       await _tap(tester, 'addStartOverButton');
@@ -258,6 +278,22 @@ void main() {
       expect(tester.widget<Checkbox>(find.descendant(of: find.byKey(const Key('addAskTick')), matching: find.byType(Checkbox))).value, isFalse);
       await _tap(tester, 'addAskSendMoney');
       expect(find.text('Chosen · Send Money'), findsOneWidget);
+    });
+
+    testWidgets('F3: a remembered Send Money still wins over the Pochi default', (tester) async {
+      final db = FakeAddDb();
+      final mem = _RecMemory(db: db, rule: const RecipientRule(type: SmsSourceType.sendMoney, at: 5));
+      await pumpAdd(tester, db, captureReceiver: true, memory: mem);
+      await pasteSms(tester, _nameOnlySms);
+      expect(find.byKey(const Key('addAskSheet')), findsNothing);
+      expect(_pillOpen('Send Money'), findsOneWidget);
+      expect(_pillOpen('Pochi'), findsNothing);
+      expect(find.text('Remembered · Send Money'), findsOneWidget);
+      expect(find.text(_defaultPochiLine), findsNothing);
+      await _tap(tester, 'addCaptureCheckbox'); // untick: saves as Unnamed, no phone needed
+      await _saveWithChip(tester, 101);
+      expect(db.insertedTransactions.single['source_type'], 'SEND_MONEY');
+      expect(mem.remembered, isEmpty, reason: 'an unchanged remembered answer writes nothing');
     });
 
     testWidgets('choosing the same type again closes the ask and writes nothing', (tester) async {
@@ -304,16 +340,16 @@ void main() {
 
     testWidgets('the tick shows only with the switch ON; first answer defaults ON with the signed label', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       expect(find.byKey(const Key('addAskTick')), findsOneWidget);
       expect(find.text('Remember this choice for Jane Sample'), findsOneWidget);
-      expect(find.text('The name is kept on this phone only. It is not in backups and not shared.'), findsOneWidget);
+      expect(find.text(kNameOnlyKeptNote), findsOneWidget);
       expect(tester.widget<Checkbox>(find.descendant(of: find.byKey(const Key('addAskTick')), matching: find.byType(Checkbox))).value, isTrue);
     });
 
     testWidgets('with the switch OFF the tick control is absent', (tester) async {
       await pumpAdd(tester, FakeAddDb(), memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       expect(find.byKey(const Key('addAskSheet')), findsOneWidget);
       expect(find.byKey(const Key('addAskTick')), findsNothing);
       expect(find.textContaining('Remember this'), findsNothing);
@@ -321,10 +357,10 @@ void main() {
 
     testWidgets('the tick state survives a reopen', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskTick'); // on -> off
       await _dismissWithBack(tester);
-      await _tap(tester, 'addAskChooseButton');
+      await _tap(tester, 'addAskChangeButton');
       expect(tester.widget<Checkbox>(find.descendant(of: find.byKey(const Key('addAskTick')), matching: find.byType(Checkbox))).value, isFalse);
     });
 
@@ -332,7 +368,7 @@ void main() {
       final db = FakeAddDb();
       final mem = _RecMemory(db: db);
       await pumpAdd(tester, db, captureReceiver: true, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       // The live Name field is edited after parse: the key still comes from the SMS name.
       await tester.enterText(find.byKey(const Key('addReceiverNameField')), 'Somebody Else');
@@ -351,7 +387,7 @@ void main() {
       final db = FakeAddDb();
       final mem = _RecMemory(db: db);
       await pumpAdd(tester, db, captureReceiver: true, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _tap(tester, 'addCategoryChip_110');
       await tester.tap(find.byKey(const Key('addReviewButton')));
@@ -366,7 +402,7 @@ void main() {
       final db = _FailingDb();
       final mem = _RecMemory(db: db);
       await pumpAdd(tester, db, captureReceiver: true, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       expect(find.byKey(const Key('addReviewError')), findsOneWidget);
@@ -377,7 +413,7 @@ void main() {
       final db = FakeAddDb();
       final mem = _RecMemory(db: db, rememberThrows: true);
       await pumpAdd(tester, db, captureReceiver: true, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       expect(db.insertedTransactions, hasLength(1));
@@ -389,7 +425,7 @@ void main() {
       final db = FakeAddDb();
       final mem = _RecMemory(db: db, result: RememberResult.savedDroppedOldest);
       await pumpAdd(tester, db, captureReceiver: true, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       expect(find.text('Saved. The oldest remembered name was removed to make room.'), findsOneWidget);
@@ -399,13 +435,15 @@ void main() {
       expect(find.descendant(of: snack, matching: find.textContaining('JANE')), findsNothing);
     });
 
-    testWidgets('while undecided, no error text and no review hint carries the name', (tester) async {
+    testWidgets('F3: after the default Pochi fill, no review hint, marker or error text carries the name', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: _RecMemory());
       await pasteSms(tester, _nameOnlySms);
-      await _dismissWithBack(tester);
-      expect(find.byKey(const Key('addReviewHint')), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const Key('addReviewHint'))).data, 'Choose Pochi or Send Money.');
-      expect(find.textContaining('Jane'), findsNothing, reason: 'the name appears only in the ask, tick label and chooser');
+      final hint = find.byKey(const Key('addReviewHint'));
+      if (hint.evaluate().isNotEmpty) {
+        expect(tester.widget<Text>(hint).data, isNot(contains('Jane')));
+      }
+      expect(find.descendant(of: find.byKey(const Key('addAskMarker')), matching: find.textContaining('Jane')), findsNothing);
+      expect(find.byKey(const Key('addPasteError')), findsNothing);
     });
   });
 
@@ -415,7 +453,7 @@ void main() {
     testWidgets('switch OFF: the key is absent after a save (starting from empty prefs)', (tester) async {
       await pumpAdd(tester, FakeAddDb(), memory: RecipientMemory());
       expect(await stored(), isNull);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       expect(find.byKey(const Key('addAskTick')), findsNothing);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
@@ -427,7 +465,7 @@ void main() {
       final db = FakeAddDb();
       await pumpAdd(tester, db, captureReceiver: true, memory: RecipientMemory());
       expect(await stored(), isNull);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       final raw = await stored();
@@ -442,7 +480,7 @@ void main() {
 
     testWidgets('switch ON, tick OFF: the key is absent', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: RecipientMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskTick');
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
@@ -451,7 +489,7 @@ void main() {
 
     testWidgets('the switch is read at SAVE time: ticked at choose, switched off before the save: nothing stored', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: RecipientMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi'); // tick is ON
       await _tap(tester, 'addCaptureCheckbox'); // switch OFF
       await _saveWithChip(tester, 110);
@@ -462,7 +500,7 @@ void main() {
       final db = FakeAddDb();
       final mem = _RecMemory(db: db);
       await pumpAdd(tester, db, memory: mem);
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       expect(db.insertedTransactions, hasLength(1));
@@ -471,7 +509,7 @@ void main() {
 
     testWidgets('a stored answer round-trips: the next message of the same name needs no question', (tester) async {
       await pumpAdd(tester, FakeAddDb(), captureReceiver: true, memory: RecipientMemory());
-      await pasteSms(tester, _nameOnlySms);
+      await _pasteThenChange(tester);
       await _tap(tester, 'addAskPochi');
       await _saveWithChip(tester, 110);
       // A fresh memory object over the same prefs finds it.

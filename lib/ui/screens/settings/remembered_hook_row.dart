@@ -9,7 +9,7 @@ import 'settings_widgets.dart';
 /// slice E) that opens Remembered when the auto-read build passes a hook (the standard build keeps today's
 /// Remembered recipients row in Adding entries).
 ///
-/// What the auto-read build tells the Settings row: how many airtime switches
+/// What the auto-read build tells the Settings row: how many airtime kinds
 /// are on (0 to 2) and how many remembered names there are. A null part is
 /// left out of the sub-line. Plain Dart: this file imports nothing from the
 /// auto-read folder, so the standard build never sees it used.

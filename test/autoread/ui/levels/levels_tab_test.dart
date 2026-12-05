@@ -8,6 +8,7 @@ import 'package:mmogo/autoread/logic/airtime_auto.dart';
 import 'package:mmogo/autoread/rules/fake_rule_store.dart';
 import 'package:mmogo/autoread/rules/rule_model.dart';
 import 'package:mmogo/autoread/ui/category_choices.dart';
+import 'package:mmogo/autoread/ui/levels/airtime_kinds.dart' show kAirtimeRowLine;
 import 'package:mmogo/autoread/ui/levels/hard_rule_copy.dart';
 import 'package:mmogo/autoread/ui/levels/levels_copy.dart';
 import 'package:mmogo/autoread/ui/auto_record_copy.dart' show kAutoRecordExplainLater, kAutoRecordExplainUndo;
@@ -99,12 +100,13 @@ void main() {
   setUp(() => debugAutoRecordUiOverride = false);
   tearDown(() => debugAutoRecordUiOverride = null);
 
-  testWidgets('empty: no people yet shows the empty line, airtime switches still there', (t) async {
+  testWidgets('empty: no people yet shows the empty line; no airtime switches on the page (0.2.3 item 7)', (t) async {
     final r = _Rig()..known = const [];
     await _pump(t, r);
     expect(find.text(kLevelsEmpty), findsOneWidget);
     expect(find.byKey(const Key('levelsSearch')), findsNothing);
-    expect(find.byKey(const Key('autoRecordMyself')), findsOneWidget); // no type chips: the switches sit under the list
+    expect(find.byKey(const Key('autoRecordMyself')), findsNothing);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsNothing); // nothing set: no airtime row
   });
 
   // 0.2.2 item 2 redesign (U-PAGE): rewritten on purpose. Groups Suggested, Ask first, Auto-record with
@@ -142,18 +144,16 @@ void main() {
     expect(find.byKey(const Key('levelRow.PO.Amina')), findsOneWidget);
   });
 
-  testWidgets('Airtime: its heading and the two switches under the people; no rule paragraphs', (t) async {
-    await _pump(t, _Rig());
-    await t.ensureVisible(find.byKey(const Key('autoRecordOther')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('levelsAirtimeHeader')), findsOneWidget);
-    expect(find.byKey(const Key('autoRecordMyself')), findsOneWidget);
-    await t.tap(find.byKey(const Key('autoRecordMyself')));
-    await t.tap(find.byKey(const Key('autoRecordOther')));
-    await t.pumpAndSettle();
-    expect(find.textContaining('You tap Parse on each message'), findsNothing);
-    expect(find.text(kAutoRecordExplainUndo), findsNothing);
-    expect(find.text(kAutoRecordExplainLater), findsNothing);
+  testWidgets('Airtime (0.2.3 item 7): no heading, no switches; a SET kind is a row inside the Auto-record group', (t) async {
+    final r = _Rig();
+    r.airtime.setOn(true);
+    await _pump(t, r);
+    expect(find.byKey(const Key('levelsAirtimeHeader')), findsNothing);
+    expect(find.byKey(const Key('autoRecordMyself')), findsNothing);
+    expect(find.byKey(const Key('autoRecordOther')), findsNothing);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsOneWidget); // Auto-record opens at start for an airtime row
+    expect(find.byKey(const Key('airtimeRow.other')), findsNothing); // not set: no row
+    expect(find.text(kAirtimeRowLine), findsOneWidget);
   });
 
   testWidgets('Pochi shows only remembered names, even when a rule exists', (t) async {
@@ -271,9 +271,12 @@ void main() {
     expect(find.textContaining('Auto-record'), findsNothing);
   });
 
-  testWidgets('no deps (standard wiring gap): only the airtime switches', (t) async {
-    await _pump(t, _Rig(), noDeps: true);
-    expect(find.byKey(const Key('autoRecordMyself')), findsOneWidget);
+  testWidgets('no deps (standard wiring gap): only the set airtime rows', (t) async {
+    final r = _Rig();
+    r.airtime.setOn(true);
+    await _pump(t, r, noDeps: true);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsOneWidget);
+    expect(find.byKey(const Key('autoRecordMyself')), findsNothing);
     expect(find.byKey(const Key('levelsSearch')), findsNothing);
   });
 

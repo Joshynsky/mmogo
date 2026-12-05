@@ -78,7 +78,7 @@ internal object AskAlert {
 
     /**
      * DECISION (19-11-2026): this alert follows the SAME rule as the "message ready" alert, not the 6 s
-     * self-dismiss of the plain "Parsed" line (ParsePolicy.SELF_DISMISS_MS), because it asks a question and a
+     * self-dismiss the plain "Parsed" line had until 0.2.3 (F1 removed it for every line), because it asks a question and a
      * question that vanishes in 6 s is useless. With details in it: the "Hide details after" minutes
      * (0 = Never = no timeout). Generic: the held window. Only the alert goes; the waiting item stays.
      */

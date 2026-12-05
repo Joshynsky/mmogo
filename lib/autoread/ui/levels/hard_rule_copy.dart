@@ -75,6 +75,23 @@ String hardConfirmBodyNoCeiling(String name, String category) =>
 String hardConfirmBodyCeiling(String name, String category, int ceilingCents) =>
     "From now on mmogo records $name's payments up to ${kshTrim(ceilingCents)} as $category without asking. "
     'Above that it asks first. You can Undo any of them.';
+// SIGNED (PM 04-12-2026): the question for a PAYBILL person (business + exact account). Business name only, never the
+// account number; a rule on one account never reaches another account at the same business.
+String hardConfirmTitlePaybill(String business) => 'Auto-record payments to $business for this account?';
+String hardConfirmBodyPaybill(String business, String category) =>
+    'From now on mmogo records payments to $business for this account as $category without asking. '
+    'Other accounts at $business are not affected. You can Undo any of them.';
+String hardConfirmBodyPaybillCeiling(String business, String category, int ceilingCents) =>
+    'From now on mmogo records payments to $business for this account up to ${kshTrim(ceilingCents)} as $category without asking. '
+    'Above that it asks first. Other accounts at $business are not affected. You can Undo any of them.';
+
+/// The business part of a Paybill person's name: the text before a `#` (a name that fell back to the rule key BUSINESS#account
+/// must never show the account), or "this business" when nothing is left.
+String paybillBusinessOf(String name) {
+  final b = name.split('#').first.trim();
+  return b.isEmpty ? 'this business' : b;
+}
+
 // SIGN WORDING-DRAFT (mock conf_ok). Still an open PM item after sign-off ("Turn on" / "Cancel"): unchanged.
 const String kHardConfirmTurnOn = 'Turn on';
 
@@ -179,7 +196,7 @@ const String kHardRowPaused = 'Paused: asking first';
 // SIGN WORDING-DRAFT (mock row_only_ask)
 const String kHardRowAskFirstHighest = 'Ask first is the highest level here';
 // SIGNED 25-11 ("Signed at sign-off": the line on Suggested rows with no chosen list)
-const String kHardSuggestsFromLast10 = 'Suggests from last 10 payments';
+const String kHardSuggestsFromLast10 = 'Suggests from last 7 payments';
 // SIGNED 25-11 ("Details-off card")
 const String kHardDetailsOffCard =
     "Record receiver details is off, so mmogo doesn't use your saved people or record them for you. "
@@ -205,16 +222,16 @@ const String kHardAutoRecordTag = kHardLevelAutoRecord;
 const String kHardSuggestFrom = 'Suggest from:';
 // 0.2.3
 // SIGNED 25-11 ("Signed at sign-off": Suggest words)
-const String kHardSuggestLast10 = 'Last 10 payments';
+const String kHardSuggestLast10 = 'Last 7 payments';
 // SIGNED 25-11 ("Signed at sign-off": Suggest words)
 const String kHardSuggestChoose = 'Categories I choose';
 // SIGNED 25-11 ("Signed at sign-off": the heading named in "the two How Suggest works texts")
 const String kHardSuggestHowTitle = 'How Suggest works';
 // 0.2.3
-// SIGNED 25-11 ("Signed at sign-off": How Suggest works, Last 10 payments; mock-remembered-v2 sug_hist_p)
+// SIGNED 25-11 ("Signed at sign-off": How Suggest works, Last 7 payments; mock-remembered-v2 sug_hist_p)
 String hardSuggestHowLast10(String name) =>
     "When you pay $name, the alert says Tap Parse. Then mmogo suggests the categories you used most in $name's "
-    'last 10 payments. Nothing records without a tap.';
+    'last 7 payments. Nothing records without a tap.';
 // 0.2.3
 // SIGNED 25-11 ("Signed at sign-off": How Suggest works, Categories I choose; mock-remembered-v2 sug_pick_p).
 // [max] = the most categories a person can choose (C2's kMaxChosenCategories, 2).
@@ -229,7 +246,7 @@ const String kHardSuggestAlertPreview = 'Your alert will show:';
 const String kHardSuggestNoneChosen = 'None chosen yet';
 // 0.2.3
 // SIGNED 25-11 ("Signed at sign-off": the must-choose error)
-const String kHardSuggestNeedOne = 'Choose at least one category, or pick Last 10 payments.';
+const String kHardSuggestNeedOne = 'Choose at least one category, or pick Last 7 payments.';
 
 // ---------------------------------------------------------------- person sheet: mock-only drafts (W2 signs)
 // SIGN WORDING-DRAFT (mock-remembered-v2 p-ask ask_h)
@@ -253,6 +270,9 @@ const String kHardLimitNotSet = 'Not set';
 const String kHardLimitEmptyHint = 'Leave it empty and mmogo never asks first.';
 // SIGN WORDING-DRAFT (mock-remembered-v2 p-sug p_count; singular per the mock's SING table): "{k} payments"
 String hardPaymentsCount(int k) => k == 1 ? '1 payment' : '$k payments';
+// SIGNED (PM 04-12-2026; 0.2.3 F7, mk-edit-sheet round 2, the PM's own words from round 1): the tinted line at
+// the top of the person sheet, ONLY when it is opened from the edit sheet's Rule button.
+String hardAppliesToFuture(String name) => "Applies to $name's future payments, not this entry.";
 // SIGN WORDING-DRAFT (mock-remembered-v2 p-sug set_to: the level choice's label)
 const String kHardSetTo = 'Set to';
 // SIGN WORDING-DRAFT (mock-remembered-v2 p-sug lv_sug_btn: the Suggested level's button)

@@ -35,4 +35,4 @@ const String kUnreadablePasteNoCodePrefix = 'Open Messages and look for an M-Pes
 const String kUnreadableFine = 'Not read yet. Kept on this phone only, up to 24 hours.';
 
 // SIGNED (PM 13-11-2026): the quiet line under a ready row that is described.
-const String kReadyRowFine = 'Read on this phone. Nothing is saved until you tap Parse.';
+const String kReadyRowFine = 'Read on this phone. It is not recorded until you tap Parse, or you set this person to record automatically.';

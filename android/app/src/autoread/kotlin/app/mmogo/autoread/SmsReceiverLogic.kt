@@ -46,7 +46,7 @@ internal object SmsReceiverLogic {
      */
     private val TRACKED_KIND = Regex(
         "^\\s*[A-Z0-9]{10}\\s*confirmed\\.[\\s\\S]*?" +
-            "(\\bsent to\\b|\\bpaid to\\b|\\byou bought\\b[\\s\\S]*?\\bof airtime\\b|withdraw\\s+ksh)",
+            "(\\bsent to\\b|\\bpaid to\\b|\\byou bought\\b[\\s\\S]*?\\bof airtime\\b|withdraw\\s+k(?:sh|es))",
         RegexOption.IGNORE_CASE,
     )
 

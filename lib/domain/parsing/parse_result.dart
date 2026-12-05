@@ -31,9 +31,9 @@ class ParseTooLong extends ParseError {
 const String kSmsTooLongReason =
     'This is too long to be an M-Pesa message (over 2,000 characters).';
 
-/// A name-only message: carries the fields but NO source type, so it is never
-/// saved by itself. The Add flow (S8c) asks the user for the type; until then
-/// the existing paste screen shows the not-recognised text for it.
+/// A name-only message: carries the fields but NO source type. 0.2.3 F3: only
+/// `SmsParser.parseForPaste` (the paste screen) returns it; `SmsParser.parse`
+/// reads the same message as a Pochi [ParseSuccess].
 class ParseNeedsType extends ParseResult {
   final NameOnlyFields fields;
   const ParseNeedsType(this.fields);

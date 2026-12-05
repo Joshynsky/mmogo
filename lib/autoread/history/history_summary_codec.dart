@@ -1,5 +1,5 @@
 /// AUTOREAD HISTORY summary: the pure part (no I/O). The preferences summary `autoread_hist_v1` holds,
-/// per person, the up-to-2 most used category ids of their last 10 records (PM 24-11-2026: was 5). Written only by the app.
+/// per person, the up-to-2 most used category ids of their last 7 records (PM 03-12-2026: was 10). Written only by the app.
 /// Labels and numbers only, never message text.
 library;
 
@@ -16,8 +16,8 @@ const String kHistSummaryPrefKey = 'autoread_hist_v1';
 /// At most this many people are kept (newest first when over).
 const int kHistSummaryCap = 300;
 
-/// A person's last N records are looked at (10 since 0.2.2, PM 24-11-2026; was 5).
-const int kHistLastRecords = 10;
+/// A person's last N records are looked at (7 since 0.2.3, PM 03-12-2026: odd so ties are rarer; was 10, before that 5).
+const int kHistLastRecords = 7;
 
 /// Keys longer than this are never stored or looked up (same limit as the rule keys).
 const int kHistMaxKeyLength = 200;
@@ -25,7 +25,7 @@ const int kHistMaxKeyLength = 200;
 /// The summary index of a person: `SM.0712345678`.
 String historyPersonId(ReceiverType type, String key) => '${type.code}.$key';
 
-/// The 2 most used ids among the first 5 of [newestFirst]; ties go to the one used most recently.
+/// The 2 most used ids among the first [kHistLastRecords] of [newestFirst]; ties go to the one used most recently.
 /// Empty input gives an empty list.
 List<int> topTwoCategories(List<int> newestFirst) {
   final last = newestFirst.length > kHistLastRecords ? newestFirst.sublist(0, kHistLastRecords) : newestFirst;

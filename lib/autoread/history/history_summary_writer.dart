@@ -48,7 +48,7 @@ Future<List<HistoryRow>> readHistoryRows(Database db, {int limit = kHistoryScanL
   return out;
 }
 
-/// Groups newest-first rows into the summary (person -> top 2 of their last 10). People come out in order
+/// Groups newest-first rows into the summary (person -> top 2 of their last 7). People come out in order
 /// of their newest record; the cap is applied by the encoder.
 Map<String, List<int>> summariseHistory(List<HistoryRow> newestFirst) {
   final perPerson = <String, List<int>>{};

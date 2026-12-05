@@ -1,21 +1,25 @@
 // The Set up sheet (0.2.2 item 2 redesign, slice U-SETUP; mock-remembered-v2 setup-half / setup-full / setup-sm /
 // setup-pb / setup-bg / setup-search / chk-rtl-p): title and back arrow, opens at 3/4 and goes to full, the list
 // from the source, the type chips, search by name only (F2: never the hidden digits, a typed phone number finds
-// nothing), never the key, the level tags, a row tap = onPick and the focus back on the row, Airtime only as a
-// link (PM Q3), loading / error / empty / details OFF, 200% text, RTL, light and dark, 44 px targets.
+// nothing), never the key, the level tags, a row tap = onPick and the focus back on the row, the A chip lists the two airtime
+// kinds (0.2.3 item 7), loading / error / empty / details OFF, 200% text, RTL, light and dark, 44 px targets.
 // Invented names and numbers only.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mmogo/autoread/logic/airtime_auto.dart';
 import 'package:mmogo/autoread/rules/rule_model.dart';
+import 'package:mmogo/autoread/ui/airtime_kind_copy.dart' show kAirKindMyselfLabel, kAirKindOtherLabel;
+import 'package:mmogo/autoread/ui/levels/airtime_kinds.dart';
 import 'package:mmogo/autoread/ui/levels/hard_rule_copy.dart';
 import 'package:mmogo/autoread/ui/levels/levels_copy.dart';
 import 'package:mmogo/autoread/ui/levels/setup_ports.dart';
 import 'package:mmogo/autoread/ui/levels/setup_row.dart';
 import 'package:mmogo/autoread/ui/levels/setup_sheet.dart';
 import 'package:mmogo/autoread/ui/levels/setup_type_chips.dart';
+import 'package:mmogo/ui/theme/app_colors.dart';
 import 'package:mmogo/ui/theme/app_palette_scope.dart';
 
 import '../../../support/redesign_fakes.dart';
@@ -42,7 +46,12 @@ List<SetupRecipient> _people() => [
 
 class _Harness {
   final picks = <SetupRecipient>[];
-  int airtime = 0;
+  final airtimePicks = <AirtimeKind>[];
+  late final AirtimeAutoController air = AirtimeAutoController(
+    onSwitch: (v) async => air.setOn(v),
+    onSwitchOther: (v) async => air.setOnOther(v),
+    onUndo: (_) async {},
+  );
   bool closed = false;
   Completer<void>? pickDone;
 }
@@ -85,7 +94,8 @@ Future<_Harness> _open(
                     h.picks.add(r);
                     if (h.pickDone != null) await h.pickDone!.future;
                   },
-                  onAirtime: airtime ? () => h.airtime++ : null,
+                  airtime: airtime ? h.air : null,
+                  onAirtimePick: (k) async => h.airtimePicks.add(k),
                 );
                 h.closed = true;
               },
@@ -256,24 +266,56 @@ void main() {
     sem.dispose();
   });
 
-  testWidgets('Airtime is only a link (PM Q3): closes the sheet and calls onAirtime; hidden when null', (t) async {
+  testWidgets('A chip (0.2.3 item 7): a chip like the others (not a link); lists the two kinds; All stays people only', (t) async {
     final sem = t.ensureSemantics();
     final h = await _open(t);
     final chip = find.byKey(const Key('setupType.airtime'));
     expect(chip, findsOneWidget);
-    final node = t.getSemantics(chip);
-    expect(node.label, setupAirtimeChip.$2);
-    expect(node.flagsCollection.isLink, isTrue);
-    expect(node.flagsCollection.isSelected, isNot(true));
+    expect(find.byKey(const Key('setupAirRow.myself')), findsNothing); // All: people only
     await t.tap(chip);
     await t.pumpAndSettle();
-    expect(h.airtime, 1);
-    expect(h.closed, isTrue);
-    expect(find.byKey(const Key('setupSheet')), findsNothing);
+    expect(find.byKey(const Key('setupSheet')), findsOneWidget); // the sheet stays open
+    final node = t.getSemantics(chip);
+    expect(node.label, '${setupAirtimeChip.$2}, 2');
+    expect(node.flagsCollection.isLink, isNot(true));
+    expect(node.flagsCollection.isSelected.name, 'isTrue');
+    expect(t.getSemantics(find.byKey(const Key('setupType.all'))).flagsCollection.isSelected.name, isNot('isTrue'));
+    expect(_rows, findsNothing); // no people listed under A
+    expect(find.text(kAirtimeSetUpHint), findsOneWidget);
+    expect(find.text(kAirKindMyselfLabel), findsOneWidget);
+    expect(find.text(kAirKindOtherLabel), findsOneWidget);
+    expect(find.text('$kAirtimeIdentity · $kAirtimeNotSetUp'), findsNWidgets(2)); // both unset
+    expect(find.byKey(const Key('setupTag.autoRecord')), findsNothing);
+    h.air.setOn(true); // the old switch's own state: For myself is set
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('setupTag.autoRecord')), findsOneWidget);
+    expect(find.text('$kAirtimeIdentity · $kAirtimeNotSetUp'), findsOneWidget);
+    await t.tap(find.byKey(const Key('setupAirRow.other')));
+    await t.pumpAndSettle();
+    expect(h.airtimePicks, [AirtimeKind.other]);
+    await t.tap(chip); // a second tap leaves the A chip: All again
+    await t.pumpAndSettle();
+    expect(_rows, findsNWidgets(7));
     sem.dispose();
   });
 
-  testWidgets('no onAirtime: no Airtime chip', (t) async {
+  testWidgets('chips take their type colours (0.2.3 item 7): coloured border; the chosen one is filled', (t) async {
+    await _open(t);
+    final pal = AppPalette.of(t.element(find.byKey(const Key('setupSheet'))));
+    Material mat(String k) => t.widget<Material>(find.descendant(of: find.byKey(Key(k)), matching: find.byType(Material)).first);
+    Color border(Material m) => ((m.shape! as RoundedRectangleBorder).side).color;
+    expect(border(mat('setupType.SM')), pal.typeColor('SEND_MONEY'));
+    expect(border(mat('setupType.PB')), pal.typeColor('PAYBILL'));
+    expect(border(mat('setupType.BG')), pal.typeColor('BUY_GOODS'));
+    expect(border(mat('setupType.PO')), pal.typeColor('POCHI_LA_BIASHARA'));
+    expect(border(mat('setupType.airtime')), pal.typeColor('AIRTIME'));
+    expect(mat('setupType.SM').color, Colors.transparent);
+    await t.tap(find.byKey(const Key('setupType.SM')));
+    await t.pumpAndSettle();
+    expect(mat('setupType.SM').color, pal.typeColor('SEND_MONEY'));
+  });
+
+  testWidgets('no airtime controller: no A chip', (t) async {
     await _open(t, airtime: false);
     expect(find.byKey(const Key('setupType.airtime')), findsNothing);
     expect(find.byKey(const Key('setupType.SM')), findsOneWidget);

@@ -10,19 +10,21 @@ import '../../domain/format/money.dart';
 import '../../ui/widgets/pill_toast.dart';
 import 'queued_yes.dart';
 
-// WORDING-DRAFT (PM signs later)
+// SIGNED (PM 04-12-2026)
 String queuedYesToast(String amount) => 'Recorded $amount from your Yes on the alert.';
-// WORDING-DRAFT
+// SIGNED (PM 04-12-2026): 0.2.3 W1, a category tapped on the alert (F1b pick); the person never tapped Yes.
+String queuedPickToast(String amount) => 'Recorded $amount from the alert.';
+// SIGNED (PM 04-12-2026)
 const String kQueuedYesUndo = 'Undo';
-// WORDING-DRAFT
+// SIGNED (PM 04-12-2026)
 const String kQueuedYesUndone = 'Moved to Recently deleted. You can restore it there within 1 hour.';
 
-/// Shows one toast per recorded entry; the pill replaces the one before it, so the last shows. [undo] moves that
+/// Shows one toast per recorded entry (a category pick gets its own line, W1); the pill replaces the one before it, so the last shows. [undo] moves that
 /// entry's row to Recently deleted.
 void showQueuedYesToasts(List<QueuedYesRecorded> recorded, Future<void> Function(QueuedYesRecorded e) undo) {
   for (final e in recorded) {
     PillToast.show(
-      queuedYesToast(kshTrim(e.amountCents)),
+      e.pick ? queuedPickToast(kshTrim(e.amountCents)) : queuedYesToast(kshTrim(e.amountCents)),
       actionLabel: kQueuedYesUndo,
       onAction: () async {
         await undo(e);

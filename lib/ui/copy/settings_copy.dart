@@ -18,8 +18,9 @@ const kSettingsAutoRecordGroup = 'Auto-record';
 const kExportCsvLabel = 'Export CSV';
 const kRecentlyDeletedLabel = 'Recently deleted';
 
-/// WORDING-DRAFT (item 3 slice F, PM signs): the Settings search result for the two airtime switches, which sit on the People page.
-const kAirtimeSwitchesSearchTitle = 'Airtime switches';
+/// WORDING-DRAFT (0.2.3 H3, PM signs; was "Airtime switches"): the Settings search result for airtime Auto-record. It lands on the
+/// People page, where Set up, then the A chip, sets it. (The constant keeps its old name; it is only a Dart name.)
+const kAirtimeSwitchesSearchTitle = 'Airtime Auto-record (Set up, then A)';
 
 // ---- Look ----
 const kPaletteTitle = 'Colour palette';
@@ -100,7 +101,7 @@ const kRememberedIntro = 'Kept on this phone only.';
 const kRememberedHelpTitle = 'About remembered names';
 const kRememberedHelpParagraphs = [
   'We remember a name and its type (Send Money or Pochi) so we do not ask again.',
-  'They are not in backups and are never shared.',
+  'The Send Money or Pochi answer mmogo remembers stays on this phone, is never shared, and is not in backups. The rule you set for that person is saved in your backup file, so keep backup files private.',
   'A remembered name stays until you forget it, even if you turn off the “Also record” switch on Add.',
 ];
 const kRememberedEmptyTitle = 'Nothing remembered yet.';

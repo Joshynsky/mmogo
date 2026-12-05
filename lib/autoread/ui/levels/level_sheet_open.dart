@@ -130,9 +130,10 @@ Future<int?> levelPaymentCount(LevelsDeps d, ReceiverType t, String key, {int? g
 /// Opens the level sheet of one person read fresh from the store ([focusCeiling]: the limit field has
 /// the focus). A save's "Set a limit" / "Change" opens it again on the app navigator. A failed read opens
 /// nothing. The 0.2.2 sheet gets the chips picker ([LevelsDeps.pickCategories]) and the payment count
-/// ([paymentCount], else read from the Set up source).
+/// ([paymentCount], else read from the Set up source). [fromEdit] (0.2.3 F7, the edit sheet's Rule button):
+/// the sheet opens with the line saying the rule is for future payments, not the entry being edited.
 Future<void> openLevelSheetFor(BuildContext context, LevelsDeps d, ReceiverType t, String key, String name,
-    {bool focusCeiling = false, int? paymentCount}) async {
+    {bool focusCeiling = false, int? paymentCount, bool fromEdit = false}) async {
   final LevelPerson x;
   final int? count;
   try {
@@ -149,6 +150,7 @@ Future<void> openLevelSheetFor(BuildContext context, LevelsDeps d, ReceiverType 
       focusCeiling: focusCeiling,
       pickCategories: d.pickCategories,
       paymentCount: count,
+      fromEdit: fromEdit,
       onSave: (l, c, {ceilingCents}) => saveLevelChoice(d, x, l, c, ceilingCents,
           notify: autoRecordUi, onChangeCeiling: () => openCeilingSheetOnApp(d, t, key, x.name)));
 }

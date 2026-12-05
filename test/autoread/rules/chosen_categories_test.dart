@@ -34,7 +34,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('model', () {
-    test('default is empty (Last 10 payments); max is 2', () {
+    test('default is empty (Last 7 payments); max is 2', () {
       expect(rule().chosenCategoryIds, isEmpty);
       expect(kMaxChosenCategories, 2);
     });

@@ -48,6 +48,7 @@ Future<void> showLevelSheet(
   bool focusCeiling = false,
   PickCategories? pickCategories,
   int? paymentCount,
+  bool fromEdit = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -61,6 +62,7 @@ Future<void> showLevelSheet(
       focusCeiling: focusCeiling,
       pickCategories: pickCategories,
       paymentCount: paymentCount,
+      fromEdit: fromEdit,
     ),
   );
 }
@@ -74,10 +76,14 @@ class LevelSheet extends StatelessWidget {
     this.focusCeiling = false,
     this.pickCategories,
     this.paymentCount,
+    this.fromEdit = false,
   });
   final LevelPerson person;
   final CategoryChoices categories;
   final LevelSaveFn onSave;
+
+  /// 0.2.3 F7: opened from the edit sheet's Rule button; the 0.2.2 sheet adds its "future payments" line.
+  final bool fromEdit;
 
   /// Opens with the limit field focused (the pill's "Set a limit" / "Change"); only when Auto-record shows.
   final bool focusCeiling;
@@ -98,6 +104,7 @@ class LevelSheet extends StatelessWidget {
           focusCeiling: focusCeiling,
           pickCategories: pickCategories,
           paymentCount: paymentCount,
+          fromEdit: fromEdit,
         )
       : _LegacyLevelSheet(person: person, categories: categories, onSave: onSave);
 }

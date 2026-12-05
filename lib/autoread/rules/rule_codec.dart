@@ -1,7 +1,7 @@
 /// §AUTOREAD.RULE_CODEC - AUTOREAD RULES codec: one rule as JSON `{v,t,k,name,lv,cat,run,runCat,
 /// created,changed,lastRecorded,ceil?,ap?,sc?}`. A corrupt value decodes to null (ignored).
 /// `sc` (0.2.2 item 2 redesign) = the chosen Suggest category ids. Written only when not empty; absent
-/// = empty ("Last 10 payments"). A bad `sc` drops the field, never the rule (unlike `ceil` / `ap`).
+/// = empty ("Last 7 payments"). A bad `sc` drops the field, never the rule (unlike `ceil` / `ap`).
 library;
 
 import 'dart:convert';

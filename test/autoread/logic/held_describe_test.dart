@@ -45,6 +45,10 @@ void main() {
       expect(lightRead('at 12:30 PM').time, '12:30');
       expect(lightRead('Ksh 1,250.50').amount, 'Ksh 1,250.50');
       expect(lightRead('Ksh2,000.00').amount, 'Ksh 2,000');
+      // 0.2.3 F2: KSH and KES read too; "Kes" inside a word is not an amount.
+      expect(lightRead('KSH50.00').amount, isNotNull);
+      expect(lightRead('KES 75.00').amount, isNotNull);
+      expect(lightRead('it takes 24 hours').amount, isNull);
     });
     test('code only, amount only, time missing, neither', () {
       expect(lightRead('UFGH123456 $kSentinel').code, 'UFGH123456');

@@ -95,7 +95,7 @@ void main() {
       await _pump(tester, seen: '0.1.1');
       expect(find.byKey(_pager), findsOneWidget);
       expect(find.text(kWhatsNewPagerTitle), findsOneWidget);
-      expect(find.text(kWhatsNewBlackTitle), findsOneWidget);
+      expect(find.text(kWhatsNewKshTitle), findsOneWidget);
     });
 
     testWidgets('an upgrade from 0.1.0 (nothing stored, onboarding done) sees it', (tester) async {
@@ -191,7 +191,7 @@ void main() {
 
     testWidgets('the Settings route button opens its route and marks nothing seen', (tester) async {
       final rig = await _pump(tester, seen: '0.1.1');
-      await _openRow(tester, 'autorecord');
+      await _openRow(tester, 'airtime');
       await tester.tap(find.byKey(const Key('whatsNewCalSettings')));
       await tester.pumpAndSettle();
       expect(rig.opened, ['settings']);

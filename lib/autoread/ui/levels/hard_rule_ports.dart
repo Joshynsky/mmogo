@@ -48,6 +48,10 @@ class PrefsHardRulePausePort implements HardRulePausePort {
   final PrefsHardRulePause _pause;
   final _Signal _changes = _Signal();
 
+  /// 0.2.3 H3 (f): called ONCE after "not paused" was stored (Resume), so airtime that waited while paused is recorded at
+  /// once. The app sets it to one ingest (the same one open and resume run). Never awaited here; a failure is ignored.
+  void Function()? onResumed;
+
   @override
   Future<bool> isPaused() async {
     try {
@@ -66,6 +70,11 @@ class PrefsHardRulePausePort implements HardRulePausePort {
       ok = false;
     }
     _changes.fire();
+    if (ok && !paused) {
+      try {
+        onResumed?.call();
+      } catch (_) {}
+    }
     return ok;
   }
 

@@ -12,8 +12,14 @@ const String kDatePattern = r'(\d{1,2}/\d{1,2}/\d{2,4})';
 /// `10:52 AM`, `9:15 AM`.
 const String kTimePattern = r'([\d:]+\s*[APMapm]{2})';
 
+/// The currency word before an amount, no capture group: `Ksh`, `KSH`, `ksh`,
+/// `Kes`, `KES` (any letter case), then at most one space (`KES 50.00`).
+/// 0.2.3 (PM 01-12-2026): a real KCB Paybill text wrote `KSH50.00` and was
+/// "not recognised". Every rule and [kFeePattern] uses this one piece.
+const String kCurrency = r'(?:[Kk][Ss][Hh]|[Kk][Ee][Ss])\s?';
+
 /// `Transaction cost, Ksh7.00` — the fee text with its amount captured.
-const String kFeePattern = r'Transaction cost,\s*Ksh([\d,]+\.\d{2})';
+const String kFeePattern = r'Transaction cost,\s*' '$kCurrency' r'([\d,]+\.\d{2})';
 
 final RegExp _timeRe = RegExp(r'^(\d{1,2}):(\d{2})\s*([APap][Mm])$');
 final RegExp _spaces = RegExp(r'\s+');

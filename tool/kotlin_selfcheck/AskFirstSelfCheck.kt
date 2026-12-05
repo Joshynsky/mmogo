@@ -34,7 +34,7 @@ internal object AskFirstSelfCheck {
         check("details alert follows the minutes", AskAlert.timeoutMs(true, HeldWindow.WINDOW_MS, 30) == 30L * 60_000L)
         check("never = no timeout", AskAlert.timeoutMs(true, HeldWindow.WINDOW_MS, 0) == 0L)
         check("generic alert keeps the held window", AskAlert.timeoutMs(false, HeldWindow.WINDOW_MS, 5) == HeldWindow.WINDOW_MS)
-        check("not the 6 s self dismiss", AskAlert.timeoutMs(true, HeldWindow.WINDOW_MS, 5) != ParsePolicy.SELF_DISMISS_MS)
+        check("not a 6 s self dismiss", AskAlert.timeoutMs(true, HeldWindow.WINDOW_MS, 5) != 6000L)
 
         // The stored item and names.
         val ask = """{"id":"x","rl":"ask","rc":"SM","rk":"0712","sg":[7,3]}"""

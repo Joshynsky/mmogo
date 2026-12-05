@@ -184,22 +184,22 @@
    "detailsUnreadable": true
   },
   {
-   "name": "Paybill level 2 in storage asks first",
+   "name": "Paybill level 2 records (0.2.3 item 7)",
    "rule": "{\"v\":1,\"t\":\"PB\",\"k\":\"KPLC|123456\",\"name\":\"Jane\",\"lv\":2,\"cat\":7,\"run\":0,\"runCat\":null,\"created\":1764000000000,\"changed\":1764000000000,\"lastRecorded\":null,\"ceil\":50000,\"ap\":false}",
    "kind": "PB",
    "amountCents": 100,
    "paused": null,
    "details": null,
-   "expect": "askFirst"
+   "expect": "record"
   },
   {
-   "name": "Paybill level 2, no ceiling, asks first",
+   "name": "Paybill level 2, no ceiling, records (0.2.3 item 7)",
    "rule": "{\"v\":1,\"t\":\"PB\",\"k\":\"KPLC|123456\",\"name\":\"Jane\",\"lv\":2,\"cat\":7,\"run\":0,\"runCat\":null,\"created\":1764000000000,\"changed\":1764000000000,\"lastRecorded\":null,\"ceil\":null,\"ap\":false}",
    "kind": "PB",
    "amountCents": 100,
    "paused": null,
    "details": null,
-   "expect": "askFirst"
+   "expect": "record"
   },
   {
    "name": "Pochi level 2 records",
@@ -608,12 +608,12 @@
    "expect": false
   },
   {
-   "name": "Paybill level 2 in storage: no",
+   "name": "Paybill level 2 in storage: yes (0.2.3 item 7)",
    "item": "{\"id\":\"a1b2c3d4e5f60718293a4b5c6d7e8f90\",\"heldAt\":1764000000000,\"flagged\":false,\"code\":\"QWE1R2T3Y4\",\"type\":\"payBill\",\"amountCents\":50000,\"costCents\":700,\"label\":\"JANE DOE\",\"phone\":\"0712345678\",\"account\":null,\"agent\":null,\"other\":false,\"occurredAt\":1000,\"rl\":\"auto\",\"rc\":\"PB\",\"rk\":\"KPLC|123456\",\"sg\":[7]}",
    "prefs": {
     "autoread_rule_v1.PB.S1BMQ3wxMjM0NTY": "{\"v\":1,\"t\":\"PB\",\"k\":\"KPLC|123456\",\"name\":\"Jane\",\"lv\":2,\"cat\":7,\"run\":0,\"runCat\":null,\"created\":1764000000000,\"changed\":1764000000000,\"lastRecorded\":null,\"ceil\":50000,\"ap\":false}"
    },
-   "expect": false
+   "expect": true
   },
   {
    "name": "kind of the message differs from the hint: no",
@@ -749,7 +749,7 @@
   },
   {
    "source": "pochi",
-   "kind": null
+   "kind": "PO"
   },
   {
    "source": "agentWithdrawal",

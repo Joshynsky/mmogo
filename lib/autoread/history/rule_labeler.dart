@@ -71,8 +71,24 @@ class RuleLabeler {
     }
   }
 
-  Future<RuleHint?> _label(ParsedSmsFields p) async {
-    // Withdrawal, Airtime and Pochi are never labelled (see ruleKindOfSource).
+  /// 0.2.3 F1 (the arrival "peek"): ONLY the stored level of [p]'s person, or null (no rule kind, no person key,
+  /// details off, no rule stored, or any failure). The same kind, key and rule lookup as [label], but no history
+  /// read and no Auto-record decision (a paused or over-limit Auto-record person still reads autoRecord: the full
+  /// parse then asks). Never throws, logs nothing.
+  Future<RuleLevel?> levelOnly(ParsedSmsFields p) async {
+    try {
+      return (await _personRule(p).timeout(cap))?.rule?.level;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The person's kind, key and stored rule (rule null when none), or null when there is no person to look up.
+  /// Shared by [label] and [levelOnly] so the two can never key a person differently.
+  Future<({ReceiverType type, String key, bool details, ReceiverRule? rule})?> _personRule(ParsedSmsFields p) async {
+    // Withdrawal and Airtime are never labelled (see ruleKindOfSource). 0.2.3: Pochi is, keyed by its NAME: the
+    // parse already turned a name remembered as Send Money into Send Money (remembered_name.dart), so a Pochi here
+    // is a Pochi person.
     final type = ruleKindOfSource(p.sourceType);
     if (type == null) return null;
     final details = await _details();
@@ -82,11 +98,21 @@ class RuleLabeler {
       business: p.counterpartyLabel,
       account: p.paybillAccountNumber,
       shopName: p.counterpartyLabel,
+      name: p.counterpartyLabel,
+      pochiRemembered: type == ReceiverType.pochi,
       recordReceiverDetails: details,
     );
     if (key == null) return null;
+    return (type: type, key: key, details: details, rule: await rules.get(type, key));
+  }
 
-    final rule = await rules.get(type, key);
+  Future<RuleHint?> _label(ParsedSmsFields p) async {
+    final person = await _personRule(p);
+    if (person == null) return null;
+    final type = person.type;
+    final key = person.key;
+    final details = person.details;
+    final rule = person.rule;
     final top = await _topTwo(type, key);
 
     if (rule != null && rule.level != RuleLevel.suggested) {

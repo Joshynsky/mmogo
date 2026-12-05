@@ -17,6 +17,7 @@ import '../logic/airtime_auto.dart';
 import '../model/held_description.dart';
 import '../model/rule_hint.dart';
 import '../model/waiting_item.dart';
+import '../rules/rule_model.dart' show ReceiverType;
 import 'category_choices.dart';
 import 'decision_item.dart';
 import 'levels/hard_rule_confirm_dialog.dart';
@@ -261,7 +262,7 @@ class WaitingSection extends StatelessWidget {
         onAutoRecord: (o) async {
           final cat = actions.categoryNameOf?.call(o.categoryId);
           if (cat == null || !offersAutoRecord(o, cat)) return;
-          if (!await showHardRuleConfirm(context, name: offerWho(o), category: cat)) return;
+          if (!await showHardRuleConfirm(context, name: offerWho(o), category: cat, paybill: o.type == ReceiverType.payBill)) return;
           if (!await c.confirmAuto(o, categoryName: cat)) PillToast.show(kSuggestionNotSaved);
         },
         times: c.suggestAfter,
