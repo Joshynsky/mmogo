@@ -78,11 +78,11 @@ void main() {
     });
   });
 
-  test('canHoldAutoRecord: Send Money, Pochi, Till yes; Paybill no', () {
+  test('canHoldAutoRecord: every rule kind yes, Paybill too (0.2.3 item 7)', () {
     expect(canHoldAutoRecord(ReceiverType.sendMoney), isTrue);
     expect(canHoldAutoRecord(ReceiverType.pochi), isTrue);
     expect(canHoldAutoRecord(ReceiverType.buyGoods), isTrue);
-    expect(canHoldAutoRecord(ReceiverType.payBill), isFalse);
+    expect(canHoldAutoRecord(ReceiverType.payBill), isTrue);
   });
 
   // The same behaviour must hold for the real store and the fake.
@@ -99,16 +99,16 @@ void main() {
 
       setUp(() => s = real ? PrefsRuleStore() : FakeRuleStore());
 
-      test('Auto-record accepted for Send Money, Pochi, Till; refused for Paybill; Ask first for Paybill fine', () async {
-        for (final t in [ReceiverType.sendMoney, ReceiverType.pochi, ReceiverType.buyGoods]) {
+      test('Auto-record accepted for Send Money, Paybill (0.2.3 item 7), Pochi, Till; Ask first for Paybill fine', () async {
+        for (final t in [ReceiverType.sendMoney, ReceiverType.payBill, ReceiverType.pochi, ReceiverType.buyGoods]) {
           expect(await s.setLevel(t, 'k', name: 'n', level: RuleLevel.autoRecord, categoryId: 1, at: t0), isTrue, reason: '$t');
           expect((await s.get(t, 'k'))!.level, RuleLevel.autoRecord);
         }
-        expect(await s.setLevel(ReceiverType.payBill, 'B#1', name: 'n', level: RuleLevel.autoRecord, categoryId: 1, at: t0), isFalse);
-        expect(await s.get(ReceiverType.payBill, 'B#1'), isNull);
         expect(await s.setLevel(ReceiverType.payBill, 'B#1', name: 'n', level: RuleLevel.askFirst, categoryId: 1, at: t0), isTrue);
-        expect(await s.setLevel(ReceiverType.payBill, 'B#1', name: 'n', level: RuleLevel.autoRecord, categoryId: 1, at: t0), isFalse);
         expect((await s.get(ReceiverType.payBill, 'B#1'))!.level, RuleLevel.askFirst);
+        expect(await s.setLevel(ReceiverType.payBill, 'B#1', name: 'n', level: RuleLevel.autoRecord, categoryId: 1, at: t0), isTrue);
+        expect((await s.get(ReceiverType.payBill, 'B#1'))!.level, RuleLevel.autoRecord);
+        expect(await s.get(ReceiverType.payBill, 'B#2'), isNull); // the rule belongs to ONE business + account key
       });
 
       test('ceiling stored, replaced and cleared; invalid ceilings refused and change nothing', () async {

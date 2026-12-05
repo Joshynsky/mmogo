@@ -153,12 +153,13 @@ void main() {
       expect(items, hasLength(3));
       expect(_row(items, _id(1)).kind, WaitingKind.readyToParse);
       expect(_row(items, _id(2)).kind, WaitingKind.unreadable);
-      expect(_row(items, _id(3)).kind, WaitingKind.unreadable);
+      // 0.2.3 F3: a name-only (Pochi-style) message is readable now, like any parsed one.
+      expect(_row(items, _id(3)).kind, WaitingKind.readyToParse);
       expect(_row(items, _id(2)).heldAt, _t0.subtract(const Duration(hours: 2)));
       // Looking is not parsing: nothing stored, nothing acked.
       expect(await env.inner.count(), 0);
       expect([for (final i in [1, 2, 3]) env.bridge.isHeld(_id(i))], [true, true, true]);
-      expect(parseCount(items, _t0), 1);
+      expect(parseCount(items, _t0), 2);
     });
 
     test('a second ingest does not look at known messages again', () async {

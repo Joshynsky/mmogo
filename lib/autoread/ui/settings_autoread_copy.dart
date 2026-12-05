@@ -114,9 +114,12 @@ const String kAlertsGeneric = 'Generic';
 const String kAlertsDetails = 'Show details';
 const String kAlertsGenericDesc = 'The alert only says a message is ready.';
 // Re-read with the 15-minute wording at the 0.2.0 end re-check (backlog).
-const String kAlertsDetailsDesc = 'The alert shows what kind of message it is, the amount and the name.';
+const String kAlertsDetailsDesc = 'The alert shows the kind of message, the amount and the other person’s name, or the category it will use.';
 // SIGNED (PM 13-11-2026): Android does not promise a generic lock screen, so the old sentence is gone.
 // Re-read with the 15-minute wording at the 0.2.0 end re-check (backlog).
+// SIGNED (PM 04-12-2026, privacy check F7): the Recorded alert with Undo.
+const String kAlertsRecordedNote =
+    'When mmogo records a payment for you, it posts a Recorded alert with an Undo button. By default it only says an entry was recorded. With Show details on it also shows the amount, the name and the category, never the code or the phone number, and never while the phone is locked as it is posted.';
 const String kAlertsLockNote = "Not seeing the pop-up? Open Android's notification settings for mmogo.";
 const String kAlertsDialogTitle = 'What alerts show';
 
@@ -144,7 +147,7 @@ const String kConsentAndroidPrompt =
 const String kConsentOthers = kOtherMessagesLine;
 // DRAFT (row 16, J1 B2; PM signs). Covers amount, name, the timeout and the lock-screen limit.
 String get kConsentNotification =>
-    'With Show details on, the alert on your phone shows the kind of message, the amount and the other person’s name, and goes away after $kDetailsAlertMinutes minutes. With it off, the alert only says a message is ready. $kLockScreenSentence';
+    'With Show details on, the alert shows the kind of message, the amount and the other person’s name, or the category it will use. It goes away after the time you choose in Hide details after ($kDetailsAlertMinutes minutes unless you change it, or never). With it off, the alert only says a message is ready. $kLockScreenSentence';
 const String kConsentWhereItStays =
     'Where it stays: on this phone. mmogo does not send messages anywhere.';
 const String kConsentDeveloper = kDeveloperLine;
@@ -220,6 +223,7 @@ List<String> allSettingsAutoReadCopy() => [
       kAlertsDetails,
       kAlertsGenericDesc,
       kAlertsDetailsDesc,
+      kAlertsRecordedNote,
       kAlertsLockNote,
       ...allConsentDetailsCopy(),
       kAutostartLabel,

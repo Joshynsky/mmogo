@@ -2,7 +2,7 @@
 /// person's history into the category chips shown after a Parse tap (waiting card and Categorize sheet).
 ///
 /// Rules (contract: _pipeline/v0.2.2/ITEM0-SUGGESTED-CATEGORIES-CONTRACT-AND-WBS-2026-11-24.md):
-/// - [history] is the person's up-to-2 most used category ids of their last 10 records, most used FIRST
+/// - [history] is the person's up-to-2 most used category ids of their last 7 records, most used FIRST
 ///   (what `HistoryReader.topTwo` returns). Null or empty gives no chips.
 /// - Chips are listed LEFT TO RIGHT, so the most used is LAST (on the right, filled).
 /// - A category that is no longer active (deleted or inactive) is dropped quietly.

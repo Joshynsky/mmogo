@@ -1,10 +1,13 @@
+import 'parsed_sms_fields.dart';
+
 /// §DOMAIN.PARSING.NAME_ONLY_FIELDS — the fields of a `sent to <NAME>` message
 /// that carries no phone and no account (0.1.2 S8a, NO1).
 ///
-/// It has NO source type on purpose: the message could be a Pochi la Biashara
-/// payment or a person-to-person send with the number missing, and only the
-/// user (S8c Add flow, with the S8b resolver) can say which. Never saved by
-/// itself.
+/// It has NO source type of its own: the message could be a Pochi la Biashara
+/// payment or a person-to-person send with the number missing. 0.2.3 F3 (PM
+/// choice B): [SmsParser.parse] reads it as Pochi ([asPochi]); the paste screen
+/// still gets these raw fields ([SmsParser.parseForPaste]) so a remembered
+/// Send Money answer can win and the user can Change it.
 class NameOnlyFields {
   final String code;
   final int amountCents;
@@ -19,6 +22,20 @@ class NameOnlyFields {
     required this.name,
     required this.transactionOccurredAt,
   });
+
+  /// 0.2.3 F3: the message as a Pochi la Biashara payment, the name as its
+  /// label (the same shape a remembered Pochi answer gives, see
+  /// `resolveNameOnly`), no phone, no account.
+  ParsedSmsFields asPochi() => ParsedSmsFields(
+        code: code,
+        sourceType: SmsSourceType.pochi,
+        amountCents: amountCents,
+        transactionCostCents: transactionCostCents,
+        counterpartyLabel: name,
+        counterpartyPhone: null,
+        paybillAccountNumber: null,
+        transactionOccurredAt: transactionOccurredAt,
+      );
 
   @override
   String toString() => 'NameOnlyFields(code: $code, amountCents: $amountCents, '

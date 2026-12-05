@@ -32,13 +32,13 @@ const kPrivacyStoredBody =
 /// "Record receiver details" switch on; in the auto-read build a waiting message holds them too.
 /// The switch name comes from [kCaptureReceiverLabel], so this page cannot drift from Settings.
 const kPrivacyStoredReceiverDetails =
-    'Receiver names and phone numbers are kept on saved entries only when "$kCaptureReceiverLabel" is on. '
+    'Receiver names, phone numbers, and Paybill business and account numbers are kept on saved entries only when "$kCaptureReceiverLabel" is on. '
     "In the auto-read version, a message waiting to be categorized also holds the receiver's name and number until you categorize or remove it.";
 
 /// The standard build has no waiting list, so its Privacy page says nothing about the auto-read
 /// version (PM 31-10-2026: the standard app must not name a feature it does not have).
 const kPrivacyStoredReceiverDetailsStandard =
-    'Receiver names and phone numbers are kept on saved entries only when "$kCaptureReceiverLabel" is on.';
+    'Receiver names, phone numbers, and Paybill business and account numbers are kept on saved entries only when "$kCaptureReceiverLabel" is on.';
 
 /// C-B12, COPY AHEAD OF FEATURE: the agent number exists from slice S3 (AG1).
 const kPrivacyStoredAgentNumber = "An agent number is kept beside the receiver's phone number.";
@@ -52,7 +52,7 @@ const kPrivacyAirtimeOtherNumber =
 /// C-B12: remembered answers ship with 0.1.2 S8c-2 (no longer copy ahead of the feature).
 const kPrivacyStoredRememberedAnswers =
     'The Send Money or Pochi answer mmogo remembers is kept only when the tick is on. '
-    'It is not in backups and not shared.';
+    'Your answers stay on this phone and are not shared. The rules you set for each person are in your backup file.';
 
 /// The sentences that are true only once a later slice ships (see
 /// `_pipeline/v0.1.2/baseline/s1-deviations.md`); a test lists them.

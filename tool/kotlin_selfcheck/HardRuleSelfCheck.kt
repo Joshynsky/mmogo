@@ -63,7 +63,7 @@ internal object HardRuleSelfCheck {
         check("kindOfSource unknown", HardRuleLogic.kindOfSource("bogus") == null && HardRuleLogic.kindOfSource(null) == null)
 
         // The mark, the fallback category and the flag.
-        check("dormant: AUTO_RECORD_LIVE is false", !HardRuleLogic.AUTO_RECORD_LIVE)
+        check("Auto-record is live since 0.2.2 (AUTO_RECORD_LIVE true)", HardRuleLogic.AUTO_RECORD_LIVE)
         check("auto mark value", HardRuleLogic.autoMarkValue(123L) == "auto:123")
         check("auto mark is a string with the tag; a Yes mark (number) is not", HardRuleLogic.isAutoMark("auto:5") && !HardRuleLogic.isAutoMark(5L) && !HardRuleLogic.isAutoMark(null) && !HardRuleLogic.isAutoMark("5"))
         check("auto hint category", HardRuleLogic.autoHintCategory("""{"rl":"auto","sg":[7,3]}""") == 7L)

@@ -1,6 +1,6 @@
 /// §AUTOREAD.SETTINGS.AUTO_RECORD: the Auto-record section of Settings (item 3 slice E, auto-read build only):
 /// People (the Remembered page, with its count), Pause all Auto-record, Offer Ask first, Offer after N in a row.
-/// The two airtime switches stay on the People page (they are one controller shared with the To do page and
+/// Airtime Auto-record (Set up, then A) stays on the People page (they are one controller shared with the To do page and
 /// the page's second tab; the People row's line says how many are on). Composition only: the rows are drawn by
 /// [SuggestSettingsSection], which keeps its ports and the pause switch in one place.
 library;

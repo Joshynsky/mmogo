@@ -27,19 +27,26 @@ import 'open_stage.dart';
 class AppDatabase {
   AppDatabase._internal()
       : _pathOverride = null,
-        _factoryOverride = null;
+        _factoryOverride = null,
+        _gateHooks = true;
 
   /// Test seam: a database at [path] (a temp path) opened through [factory].
   /// The real app never uses this; tests use it so no test can reach the
   /// real database file.
-  AppDatabase.forPath(Future<String> Function() path, {DatabaseFactory? factory})
+  ///
+  /// [gateHooks] true (tests of the shared line only): this instance also calls [beforeOpenHook] / [afterCloseHook].
+  AppDatabase.forPath(Future<String> Function() path, {DatabaseFactory? factory, bool gateHooks = false})
       : _pathOverride = path,
-        _factoryOverride = factory;
+        _factoryOverride = factory,
+        _gateHooks = gateHooks;
 
   static final AppDatabase instance = AppDatabase._internal();
 
   final Future<String> Function()? _pathOverride;
   final DatabaseFactory? _factoryOverride;
+
+  /// 0.2.3 H1: only the app's real instance (and a test instance that asks for it) tells the shared line.
+  final bool _gateHooks;
 
   /// How long [close] may take before it gives up (a timeout is a failure of
   /// the reset at step "database").
@@ -64,8 +71,41 @@ class AppDatabase {
       throw StateError('A data operation is in progress');
     }
     if (_db != null) return _db!;
-    _db = await _open();
+    _db = await _openGated();
     return _db!;
+  }
+
+  /// 0.2.3 H1 (autoread build only; null in the standard build and in every test): asked BEFORE the real file is opened.
+  /// The shared line (lib/autoread/line) makes the open wait while a background job holds the database alone, and tells
+  /// the Android side that the app's own handle is now open. A [forPath] database never calls it (unless asked to).
+  static Future<void> Function()? beforeOpenHook;
+
+  /// 0.2.3 H1: told after the handle is closed, or after an open failed (the marker goes off). Skipped while a Reset is
+  /// in progress: the line then stays "open" on purpose, so no background job can touch the file being deleted.
+  static Future<void> Function()? afterCloseHook;
+
+  Future<Database> _openGated() async {
+    final gated = _gateHooks && beforeOpenHook != null;
+    if (gated) {
+      try {
+        await beforeOpenHook!();
+      } catch (_) {
+        // The gate could not be asked: the open goes on (the Android side answers nothing = no background job runs).
+      }
+    }
+    try {
+      return await _open();
+    } catch (_) {
+      if (gated && !resetInProgress) await _tell(afterCloseHook);
+      rethrow;
+    }
+  }
+
+  Future<void> _tell(Future<void> Function()? hook) async {
+    if (hook == null) return;
+    try {
+      await hook();
+    } catch (_) {}
   }
 
   /// The full path of the database file (without opening it).
@@ -118,5 +158,6 @@ class AppDatabase {
     if (db == null) return;
     await db.close().timeout(closeTimeout);
     _db = null;
+    if (_gateHooks && !resetInProgress) await _tell(afterCloseHook);
   }
 }

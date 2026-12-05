@@ -22,7 +22,7 @@ const String kConsentDetailsLabel = 'Show details in alerts';
 
 // SIGNED (consent sheet switch 3, line under the label).
 const String kConsentDetailsDesc =
-    'The alert shows the kind of message, the amount and the other person’s name, and goes away after $kDetailsAlertMinutes minutes. $kLockScreenSentence';
+    'With Show details on, the alert shows the kind of message, the amount and the other person’s name, or the category it will use. It goes away after the time you choose in Hide details after ($kDetailsAlertMinutes minutes unless you change it, or never). $kLockScreenSentence';
 
 // SIGNED (consent sheet, shown under switch 3 while Read is off).
 const String kConsentDetailsGrey = 'Turn on Read M-Pesa messages first.';
@@ -32,7 +32,7 @@ const String kUpgradeCardTitle = 'Show details in alerts?';
 
 // SIGNED (one-time card, body; states the lock-screen limit).
 const String kUpgradeCardBody =
-    'Alerts on this phone only say a message is ready. You can have them show the kind of message, the amount and the other person’s name, and they go away after $kDetailsAlertMinutes minutes. $kLockScreenSentence You can change this any time in Settings.';
+    'Alerts on this phone only say a message is ready. You can have them show the kind of message, the amount and the other person’s name, or the category it will use. They go away after the time you choose in Hide details after ($kDetailsAlertMinutes minutes unless you change it, or never). $kLockScreenSentence You can change this any time in Settings.';
 
 // SIGNED (one-time card, button that turns details on).
 const String kUpgradeCardYes = 'Show details';

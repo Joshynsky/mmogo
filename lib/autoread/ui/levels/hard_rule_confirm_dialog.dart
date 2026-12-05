@@ -10,17 +10,21 @@ import 'levels_copy.dart' show kLevelSheetCancel;
 
 /// Asks "Auto-record {name}?". True only when the user taps Turn on; Cancel, scrim and Back give false.
 Future<bool> showHardRuleConfirm(BuildContext context,
-    {required String name, required String category, int? ceilingCents}) async {
+    {required String name, required String category, int? ceilingCents, bool paybill = false}) async {
   final r = await showDialog<bool>(
     context: context,
-    builder: (_) => HardRuleConfirmDialog(name: name, category: category, ceilingCents: ceilingCents),
+    builder: (_) => HardRuleConfirmDialog(name: name, category: category, ceilingCents: ceilingCents, paybill: paybill),
   );
   return r ?? false;
 }
 
 class HardRuleConfirmDialog extends StatelessWidget {
-  const HardRuleConfirmDialog({super.key, required this.name, required this.category, this.ceilingCents});
+  const HardRuleConfirmDialog(
+      {super.key, required this.name, required this.category, this.ceilingCents, this.paybill = false});
   final String name;
+
+  /// 0.2.3 H3: a Paybill person (business + this account): the words say "for this account" and never show the account.
+  final bool paybill;
   final String category;
   final int? ceilingCents;
 
@@ -28,11 +32,14 @@ class HardRuleConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     const minSize = Size(64, 44);
     final c = ceilingCents;
+    final biz = paybillBusinessOf(name);
     return AlertDialog(
-      title: Text(hardConfirmTitle(name), key: const Key('hardConfirmTitle')),
+      title: Text(paybill ? hardConfirmTitlePaybill(biz) : hardConfirmTitle(name), key: const Key('hardConfirmTitle')),
       content: SingleChildScrollView(
         child: Text(
-          c == null ? hardConfirmBodyNoCeiling(name, category) : hardConfirmBodyCeiling(name, category, c),
+          paybill
+              ? (c == null ? hardConfirmBodyPaybill(biz, category) : hardConfirmBodyPaybillCeiling(biz, category, c))
+              : (c == null ? hardConfirmBodyNoCeiling(name, category) : hardConfirmBodyCeiling(name, category, c)),
           key: const Key('hardConfirmBody'),
         ),
       ),

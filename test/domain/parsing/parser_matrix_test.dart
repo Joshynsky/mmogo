@@ -127,7 +127,9 @@ void main() {
         final r = SmsParser.parse(_samples[k]!);
         expect((r as ParseSuccess).fields.sourceType, t, reason: k);
       });
-      expect(SmsParser.parse(kSampleNameOnly), isA<ParseNeedsType>());
+      // 0.2.3 F3: name-only is Pochi in the shared parse, needs-type only for the paste screen.
+      expect((SmsParser.parse(kSampleNameOnly) as ParseSuccess).fields.sourceType, SmsSourceType.pochi);
+      expect(SmsParser.parseForPaste(kSampleNameOnly), isA<ParseNeedsType>());
     });
   });
 

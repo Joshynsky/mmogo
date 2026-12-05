@@ -1,6 +1,5 @@
 package app.mmogo.autoread
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -23,17 +22,19 @@ internal object ArrivalParser {
 
     /**
      * Claims [id] and hands it to [ParseRunner] on the main thread (the runner's one thread). On true the
-     * runner owns [pending] and finishes it; on false nothing was started and the caller finishes it.
+     * runner owns [hold] and finishes it; on false nothing was started and the caller finishes it. 0.2.3 F1c:
+     * [hold] is finished once (the timer thread finishes it at the broadcast deadline anyway, so a blocked main
+     * thread cannot hold the broadcast too long); [receivedAtMs] is the elapsed-realtime of onReceive.
      */
-    fun start(ctx: Context, id: String, pending: BroadcastReceiver.PendingResult?): Boolean {
+    fun start(ctx: Context, id: String, hold: OnceFinish, receivedAtMs: Long): Boolean {
         return try {
             if (!AutoReadStores.held(ctx).claim(id)) return false
             Handler(Looper.getMainLooper()).post {
                 try {
-                    ParseRunner.submit(ctx, id, pending)
+                    ParseRunner.submitArrival(ctx, id, hold, receivedAtMs)
                 } catch (_: Throwable) {
                     try { AutoReadStores.held(ctx).release(id) } catch (_: Throwable) {}
-                    try { pending?.finish() } catch (_: Throwable) {}
+                    hold.finish()
                 }
             }
             true

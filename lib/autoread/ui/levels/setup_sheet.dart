@@ -2,8 +2,8 @@
 /// setup-full, setup-sm, setup-pb, setup-bg, setup-search, chk-rtl-p; sign-off "Set up sheet"). Title
 /// "Set up a recipient"; opens at three quarters of the screen and drags (or, by its handle button, taps) to
 /// full; a back arrow at the top left, no X. Under the title: the search (names only, F2: never hidden digits,
-/// levels_search.dart), the type chips (setup_type_chips.dart; Airtime only as a link, PM Q3) and the rows
-/// (setup_row.dart). The list comes from [SetupRecipientsSource] (read once per open and again after each
+/// levels_search.dart), the type chips (setup_type_chips.dart) and the rows
+/// (setup_row.dart). The A chip lists the two airtime kinds (airtime_setup_rows.dart; 0.2.3 item 7); "All" is people only. The list comes from [SetupRecipientsSource] (read once per open and again after each
 /// person sheet closes, so a new level tag shows). A row tap calls [SetupSheet.onPick] (I2 opens the person
 /// sheet there); when it returns, the focus goes back to that row. Loading, error and empty states use existing
 /// words; while "Record receiver details" is OFF the source answers empty, so the sheet shows the empty line.
@@ -14,7 +14,10 @@ import 'package:flutter/material.dart';
 
 import '../../../ui/shell/chrome_widgets.dart';
 import '../../../ui/theme/app_colors.dart';
+import '../../logic/airtime_auto.dart';
 import '../../rules/rule_model.dart';
+import 'airtime_kinds.dart';
+import 'airtime_setup_rows.dart';
 import 'hard_rule_copy.dart';
 import 'levels_copy.dart' show kLevelsEmpty, kLevelsLoadFailed;
 import 'levels_search.dart';
@@ -32,28 +35,32 @@ const double kSetupSheetFull = 1.0;
 const double kSetupSheetMin = 0.3;
 
 /// Opens the Set up sheet over [context]. [onPick]: a row was tapped (I2 opens the person sheet; the sheet waits
-/// for it, reads the list again and puts the focus back on the row). [onAirtime]: the Airtime chip's link
-/// (null = no Airtime chip); the sheet closes first, then calls it.
+/// for it, reads the list again and puts the focus back on the row). [airtime] + [onAirtimePick]: the A chip and
+/// its two kind rows (null = no A chip); a kind row's tap calls [onAirtimePick] and the sheet waits for it.
 Future<void> showSetupSheet(
   BuildContext context, {
   required SetupRecipientsSource source,
   required Future<void> Function(SetupRecipient recipient) onPick,
-  VoidCallback? onAirtime,
+  AirtimeAutoController? airtime,
+  Future<void> Function(AirtimeKind kind)? onAirtimePick,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => SetupSheet(source: source, onPick: onPick, onAirtime: onAirtime),
+    builder: (_) => SetupSheet(source: source, onPick: onPick, airtime: airtime, onAirtimePick: onAirtimePick),
   );
 }
 
 class SetupSheet extends StatefulWidget {
-  const SetupSheet({super.key, required this.source, required this.onPick, this.onAirtime});
+  const SetupSheet({super.key, required this.source, required this.onPick, this.airtime, this.onAirtimePick});
   final SetupRecipientsSource source;
   final Future<void> Function(SetupRecipient recipient) onPick;
-  final VoidCallback? onAirtime;
+
+  /// The airtime Auto-record controller (the old two switches' storage); null = no A chip.
+  final AirtimeAutoController? airtime;
+  final Future<void> Function(AirtimeKind kind)? onAirtimePick;
 
   @override
   State<SetupSheet> createState() => _SetupSheetState();
@@ -68,6 +75,7 @@ class _SetupSheetState extends State<SetupSheet> {
   bool _busy = false;
   bool _full = false;
   ReceiverType? _type;
+  bool _air = false; // the A chip is chosen
   int _gen = 0;
 
   @override
@@ -127,11 +135,21 @@ class _SetupSheetState extends State<SetupSheet> {
     });
   }
 
-  void _airtime() {
-    final go = widget.onAirtime;
-    if (go == null) return;
-    Navigator.of(context).pop();
-    go();
+  void _toggleAirtime() => setState(() {
+        _air = !_air;
+        if (_air) _type = null;
+      });
+
+  Future<void> _pickAirtime(AirtimeKind k) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await widget.onAirtimePick?.call(k);
+    } catch (_) {
+      // The airtime sheet's own errors are its own.
+    } finally {
+      _busy = false;
+    }
   }
 
   void _toggleSize() {
@@ -253,11 +271,13 @@ class _SetupSheetState extends State<SetupSheet> {
     for (final r in matched) {
       counts[r.type] = (counts[r.type] ?? 0) + 1;
     }
-    final shown = _type == null ? matched : [for (final r in matched) if (r.type == _type) r];
+    final shown = _air ? const <SetupRecipient>[] : _type == null ? matched : [for (final r in matched) if (r.type == _type) r];
     final hint = TextStyle(fontSize: 13, height: 1.35, color: p.mutedInk);
 
     final Widget state;
-    if (_failed) {
+    if (_air) {
+      state = const SizedBox.shrink(); // the A chip lists the airtime kinds, not people
+    } else if (_failed) {
       state = _note(p, kLevelsLoadFailed, const Key('setupFailed'));
     } else if (_all == null) {
       state = Padding(
@@ -294,11 +314,18 @@ class _SetupSheetState extends State<SetupSheet> {
             selected: _type,
             counts: counts,
             total: matched.length,
-            onSelect: (t) => setState(() => _type = t),
-            onAirtime: widget.onAirtime == null ? null : _airtime,
+            onSelect: (t) => setState(() {
+              _type = t;
+              _air = false;
+            }),
+            airtimeCount: widget.airtime == null ? null : kAirtimeKinds.length,
+            airtimeSelected: _air,
+            onAirtime: widget.airtime == null ? null : _toggleAirtime,
           ),
         ),
-        if (all.isNotEmpty)
+        if (_air && widget.airtime != null)
+          SliverToBoxAdapter(child: AirtimeSetupList(controller: widget.airtime!, onPick: _pickAirtime))
+        else if (all.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 6),

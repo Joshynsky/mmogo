@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/mpesa_text.dart';
 import 'package:mmogo/ui/shell/app_messenger.dart';
 import 'package:mmogo/app_constants.dart';
-import 'package:mmogo/autoread/ui/privacy_autoread_copy.dart' show kPrivacyAutoRecordedTrail, kPrivacyHeldDescription, kPrivacyKeptNotShown;
+import 'package:mmogo/autoread/ui/privacy_autoread_copy.dart' show kPrivacyAutoRecordedTrail, kPrivacyBackgroundWrite, kPrivacyHeldDescription;
 import 'package:mmogo/data/backup/backup_counts.dart';
 import 'package:mmogo/platform/storage_bridge.dart';
 import 'package:mmogo/ui/copy/data_copy.dart';
@@ -129,6 +129,14 @@ void main() {
       expect(lower, contains('up to 24 hours'));
     });
 
+    testWidgets('the auto-read build shows the signed background-write sentence once; the standard build does not', (tester) async {
+      await _pumpPage(tester, const PrivacyScreen(autoRead: true));
+      expect(find.text(kPrivacyBackgroundWrite), findsOneWidget);
+      expect(kPrivacyBackgroundWrite, contains('When mmogo is closed, Auto-record writes the entry on this phone'));
+      await _pumpPage(tester, const PrivacyScreen(autoRead: false));
+      expect(find.byKey(const Key('privacyBackgroundWrite')), findsNothing);
+    });
+
     testWidgets('the auto-read build shows the signed 24 h trail sentence, exactly, once; the standard build does not', (tester) async {
       expect(
           kPrivacyAutoRecordedTrail,
@@ -140,21 +148,6 @@ void main() {
       expect(find.text(kPrivacyAutoRecordedTrail), findsNothing);
       expect(find.byKey(const Key('privacyAutoRecordedTrail')), findsNothing);
       expect(_allText(tester).toLowerCase(), isNot(contains('recorded for you')));
-    });
-
-    testWidgets('the auto-read build shows the signed kept-not-shown sentence, exactly, once; the standard build does not', (
-      tester,
-    ) async {
-      expect(
-        kPrivacyKeptNotShown,
-        'mmogo keeps some messages from your mobile-money provider on this phone for a feature that is not shown yet; '
-        'nothing is shown from them and they are never sent anywhere.',
-      );
-      await _pumpPage(tester, const PrivacyScreen(autoRead: true));
-      expect(find.text(kPrivacyKeptNotShown), findsOneWidget);
-      expect(_allText(tester), isNot(contains('Fuliza')));
-      await _pumpPage(tester, const PrivacyScreen(autoRead: false));
-      expect(find.text(kPrivacyKeptNotShown), findsNothing);
     });
 
     testWidgets('the standard build shows no held-description sentence', (tester) async {
@@ -171,7 +164,7 @@ void main() {
     });
 
     testWidgets('S1 P-Privacy-08: canonical sentence is first, exact, once; independence full sentence present', (tester) async {
-      await _pumpPage(tester, const PrivacyScreen());
+      await _pumpPage(tester, const PrivacyScreen(autoRead: false));
       expect(kPrivacySentenceStandard, 'No permissions except internet, used only to check for updates (switchable off).');
       expect(find.text(kPrivacySentenceStandard), findsOneWidget);
       expect(find.byKey(const Key('privacySentence')), findsOneWidget);
@@ -184,7 +177,7 @@ void main() {
     });
 
     testWidgets('S1 P-Privacy-01 (C-B12): stored card says categories and names what is stored', (tester) async {
-      await _pumpPage(tester, const PrivacyScreen());
+      await _pumpPage(tester, const PrivacyScreen(autoRead: false));
       final text = _allText(tester);
       expect(text, contains('your categories'));
       expect(text, contains(kPrivacyStoredReceiverDetailsStandard));
@@ -192,9 +185,9 @@ void main() {
       expect(text, contains('learned'));
       expect(text, contains(kPrivacyStoredAgentNumber));
       expect(text, contains(kPrivacyStoredRememberedAnswers));
-      expect(kPrivacyStoredRememberedAnswers, contains('not in backups and not shared'));
+      expect(kPrivacyStoredRememberedAnswers, contains('are in your backup file'));
       expect(kPrivacyStoredRememberedAnswers, contains('only when the tick is on'));
-      expect(kPrivacyStoredReceiverDetails, contains('names and phone numbers'));
+      expect(kPrivacyStoredReceiverDetails, contains('Paybill business and account numbers'));
       expect(kPrivacyStoredReceiverDetails, contains('waiting to be categorized'));
       expect(kPrivacyStoredReceiverDetails, isNot(contains('receiver-details tick')));
     });
@@ -265,6 +258,7 @@ void main() {
 
     testWidgets('the link row opens Backup and restore', (tester) async {
       await _pumpPage(tester, const PrivacyScreen());
+      await tester.scrollUntilVisible(find.text(kPrivacyBackupRowTitle), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(kPrivacyBackupRowTitle), findsOneWidget);
       await tester.tap(find.text(kPrivacyBackupRowTitle));
       await tester.pumpAndSettle();

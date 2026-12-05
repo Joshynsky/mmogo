@@ -126,17 +126,16 @@ void main() {
       expect(find.text(hardOfferTitle(_who)), findsNothing);
     });
 
-    testWidgets('flag on, Paybill (D2): today card, no Auto-record button', (t) async {
+    // 0.2.3 item 7 (PM 01-12): Paybill follows the rest INCLUDING the offer (was: today card, no Auto-record button).
+    testWidgets('flag on, Paybill (0.2.3 item 7): the Auto-record offer card, like the other kinds', (t) async {
       _size(t, 360);
       debugAutoRecordUiOverride = true;
       engine.offers = [_pb];
       await pumpSection(t, ctl());
-      expect(find.text(kSuggestionTitle), findsOneWidget);
-      expect(find.text(suggestionBody('KPLC', _cat, 3)), findsOneWidget);
-      expect(find.text(kSuggestionConfirm), findsOneWidget);
-      expect(find.byKey(const Key('suggestion-auto')), findsNothing);
-      expect(find.text(kHardOfferAutoRecord), findsNothing);
-      expect(find.textContaining('yet'), findsNothing);
+      expect(find.text(hardOfferTitle('KPLC')), findsOneWidget);
+      expect(find.byKey(const Key('suggestion-auto')), findsOneWidget);
+      expect(find.byKey(const Key('suggestion-confirm')), findsOneWidget);
+      expect(find.text(kSuggestionTitle), findsNothing);
     });
 
     testWidgets('flag on, unknown category: today card (no category to confirm)', (t) async {
@@ -309,11 +308,11 @@ void main() {
       await clearToast(t);
     });
 
-    testWidgets('Paybill (D2) card: Ask first shows the notice too', (t) async {
+    testWidgets('Paybill card (0.2.3 item 7): Ask first shows the notice too', (t) async {
       _size(t, 360);
       engine.offers = [_pb];
       await pumpSection(t, ctl());
-      expect(find.text(kSuggestionTitle), findsOneWidget); // today's card
+      expect(find.text(hardOfferTitle('KPLC')), findsOneWidget); // the Auto-record offer card
       await t.tap(find.byKey(const Key('suggestion-confirm')));
       await t.pump();
       expect((await store.get(ReceiverType.payBill, '888880'))!.level, RuleLevel.askFirst);
@@ -359,13 +358,11 @@ void main() {
   });
 
   group('controller confirmAuto', () {
-    test('refuses Paybill without touching the store', () async {
+    test('accepts Paybill (0.2.3 item 7): the rule is stored on Auto-record under its business + account key', () async {
       debugAutoRecordUiOverride = true;
-      final s = _ThrowingStore();
-      final c = SuggestionsController(engine: engine, store: s, notice: notice);
-      expect(await c.confirmAuto(_pb), isFalse);
-      expect(s.calls, 0);
-      expect(notice.calls, isEmpty);
+      final c = SuggestionsController(engine: engine, store: store, notice: notice);
+      expect(await c.confirmAuto(_pb), isTrue);
+      expect((await store.get(ReceiverType.payBill, '888880'))!.level, RuleLevel.autoRecord);
       c.dispose();
     });
 

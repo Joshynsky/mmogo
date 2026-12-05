@@ -7,6 +7,8 @@
 /// Autoread build only.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../ui/screens/notifications/news_row.dart' show rowAgeText;
@@ -37,7 +39,7 @@ String? askFirstCategory(WaitingItem item, RuleHint? hint, DateTime now, String?
   return categoryName(hint.suggested.first);
 }
 
-class AskFirstRow extends StatelessWidget {
+class AskFirstRow extends StatefulWidget {
   const AskFirstRow({
     super.key,
     required this.item,
@@ -55,7 +57,9 @@ class AskFirstRow extends StatelessWidget {
   final String categoryName;
   final VoidCallback onChange;
   final VoidCallback onLater;
-  final VoidCallback onYes;
+  /// May be slow (it waits in the repository queue behind other work); the Yes button stays "Yes" and
+  /// ignores more taps until it finishes, so a second tap can never look like the first one failed.
+  final FutureOr<void> Function() onYes;
 
   /// The item's hint (0.2.2): the paused tag is drawn only when it was made from Auto-record.
   final RuleHint? hint;
@@ -64,7 +68,28 @@ class AskFirstRow extends StatelessWidget {
   final HardRulePausePort? pause;
 
   @override
+  State<AskFirstRow> createState() => _AskFirstRowState();
+}
+
+class _AskFirstRowState extends State<AskFirstRow> {
+  bool _busy = false;
+
+  Future<void> _yes() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onYes();
+    } catch (_) {
+      // The row stays and can be tapped again.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item, now = widget.now, categoryName = widget.categoryName, hint = widget.hint, pause = widget.pause;
+    final onChange = widget.onChange, onLater = widget.onLater;
     final p = AppPalette.of(context);
     final title = askFirstTitle(categoryName);
     final what = waitingTitle(item.parsed!, withMask: true);
@@ -98,9 +123,9 @@ class AskFirstRow extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                RulePill(key: const Key('ask-first-change'), label: kAskFirstChange, onTap: onChange, spoken: '$kAskFirstChange: $what'),
-                RulePill(key: const Key('ask-first-later'), label: kAskFirstLater, onTap: onLater, spoken: '$kAskFirstLater: $what'),
-                RulePill(key: const Key('ask-first-yes'), label: kAskFirstYes, onTap: onYes, fill: true, spoken: '$kAskFirstYes, record as $categoryName: $what'),
+                RulePill(key: const Key('ask-first-change'), label: kAskFirstChange, onTap: _busy ? null : onChange, spoken: '$kAskFirstChange: $what'),
+                RulePill(key: const Key('ask-first-later'), label: kAskFirstLater, onTap: _busy ? null : onLater, spoken: '$kAskFirstLater: $what'),
+                RulePill(key: const Key('ask-first-yes'), label: kAskFirstYes, onTap: _busy ? null : _yes, fill: true, spoken: '$kAskFirstYes, record as $categoryName: $what'),
               ],
             ),
           ],

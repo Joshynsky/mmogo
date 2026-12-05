@@ -156,9 +156,11 @@ void main() {
     expect(toasted, isEmpty);
   });
 
-  test('no Ask first rule stored: the names are not read and the database is not touched for them', () async {
+  test('0.2.3 F1b: no Ask first rule stored: the names are STILL written (the suggestion button needs them)', () async {
     await repo.ingest();
-    expect((await SharedPreferences.getInstance()).getString(kCategoryNamesKey), isNull);
+    final names = (await SharedPreferences.getInstance()).getString(kCategoryNamesKey);
+    expect(names, isNotNull);
+    expect(names, contains('"$cat"'));
   });
 
   test('the category names for the phone alert are written once and only when they change', () async {

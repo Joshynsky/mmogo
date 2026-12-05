@@ -53,11 +53,11 @@ void main() {
     open: (t) async {
       await t.tap(_k('openPager'));
       await a11ySettle(t);
-      await t.ensureVisible(_k('whatsNewItemHead-${kAutoReadCompiled ? 'autorecord' : 'search'}'));
+      await t.ensureVisible(_k('whatsNewItemHead-${kAutoReadCompiled ? 'airtime' : 'ksh'}'));
       await a11ySettle(t);
-      // The first row starts open (PM 27-11-2026 order), so only tap a row that is closed.
-      if (_k('whatsNewItemBody-${kAutoReadCompiled ? 'autorecord' : 'search'}').evaluate().isEmpty) {
-        await t.tap(_k('whatsNewItemHead-${kAutoReadCompiled ? 'autorecord' : 'search'}'));
+      // Open the airtime row (it holds the Settings button) in the auto-read build; tap only a closed row.
+      if (_k('whatsNewItemBody-${kAutoReadCompiled ? 'airtime' : 'ksh'}').evaluate().isEmpty) {
+        await t.tap(_k('whatsNewItemHead-${kAutoReadCompiled ? 'airtime' : 'ksh'}'));
         await a11ySettle(t);
       }
     },

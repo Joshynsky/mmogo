@@ -52,6 +52,9 @@ import '../rules/prefs_undone_codes.dart' show PrefsUndoneCodes;
 import '../rules/undone_codes.dart' show UndoneCodes;
 import 'hard_rule_arrival.dart';
 import 'hard_rule_arrival_toast.dart';
+import '../line/line_channel.dart' show kLineDone, kLineGone, kLineLate;
+import '../line/recorded_notice.dart';
+import 'queued_pick.dart';
 import 'queued_yes.dart';
 import 'queued_yes_toast.dart';
 import '../model/waiting_repository.dart';
@@ -107,12 +110,18 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
     void Function(List<QueuedYesRecorded> recorded)? onQueuedYes,
     bool queuedYes = true,
     AutoMarks? autoMarks,
+    PickMarks? pickMarks,
     Future<bool> Function(WaitingItem item)? autoRecheck,
     bool? autoRecordLive,
     bool Function()? inFront,
-  })  : _inFront = inFront ?? _appInFront,
+    Future<void> Function(List<RecordedNotice> notices)? onRecordedAway,
+    Future<bool> Function()? readPaused,
+  })  : _onRecordedAway = onRecordedAway,
+        _readPaused = readPaused,
+        _inFront = inFront ?? _appInFront,
         _queuedYesOn = queuedYes,
         _autoMarks = autoMarks,
+        _pickMarks = pickMarks,
         _autoRecheck = autoRecheck,
         _autoLive = autoRecordLive,
         _yesMarks = yesMarks,
@@ -140,6 +149,10 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
   // arrival at the same moment finds the mark already finished, so nothing is recorded twice). In the background
   // nothing runs here: the resume ingest records it when the user comes back, with the toast in view.
   final bool Function() _inFront;
+
+  /// 0.2.3 H2: told (awaited, 1 s at most) about rows the shared line recorded while the app is not in front; Kotlin
+  /// posts the "Recorded ... Undo" alert. Null = nothing is told (a test, or the standard build).
+  final Future<void> Function(List<RecordedNotice> notices)? _onRecordedAway;
   StreamSubscription<void>? _arrivedSub;
 
   static bool _appInFront() {
@@ -167,6 +180,18 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
   final void Function() _onSaved;
   final TimerFactory _timerFactory;
   final Future<bool> Function() _readAirtimeAuto;
+
+  /// 0.2.3 item 7 (PM Q1): "Pause all Auto-record" also pauses airtime. Reads the pause switch (null = never paused:
+  /// tests and the standard build). A paused airtime item is NOT recorded and stays visible in To categorize, exactly
+  /// as with the switch off; the switches themselves are not changed. Refreshed at every [_autoRecordPending].
+  final Future<bool> Function()? _readPaused;
+  bool _airPaused = false;
+
+  /// The switch for For myself as the ingest uses it: on and not paused.
+  bool get _airMyselfOn => airtime.on && !_airPaused;
+
+  /// The switch for For another number as the ingest uses it: on and not paused.
+  bool get _airOtherOn => airtime.onOther && !_airPaused;
   final Future<void> Function(bool on) _writeAirtimeAuto;
   final Future<bool> Function() _readAirtimeAutoOther;
   final Future<void> Function(bool on) _writeAirtimeAutoOther;
@@ -186,6 +211,9 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
   // preferences (hard_rule_arrival.dart) and written through the same save, then marked recorded_automatically.
   // Null = the real stores; [_autoLive] null = autoRecordLive (false: automatic marks are dropped unrecorded).
   final AutoMarks? _autoMarks;
+
+  /// 0.2.3 F1b: the category picks tapped on the suggestion alert (queued_pick.dart). Null = the real store.
+  final PickMarks? _pickMarks;
   final Future<bool> Function(WaitingItem item)? _autoRecheck;
   final bool? _autoLive;
   late final QueuedYesImporter _queuedYes = QueuedYesImporter(
@@ -198,6 +226,7 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
     autoRecheck: _autoRecheck ?? HardRuleRecheck().passes,
     markAutomatic: _markAutomatic,
     cancelAlert: _bridge.cancelAlert, // B-2: the "Queued" alert leaves the shade once its mark is finished
+    pickMarks: _pickMarks ?? PrefsPickMarks(),
     live: _autoLive,
   );
   Map<int, String> _namesWritten = const {};
@@ -253,7 +282,7 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
       ];
     }
     _current = List.unmodifiable([
-      ...visibleWaiting(stored, myselfOn: airtime.on, otherOn: airtime.onOther, stuckIds: _stuck),
+      ...visibleWaiting(stored, myselfOn: _airMyselfOn, otherOn: _airOtherOn, stuckIds: _stuck),
       for (final e in _held.entries) WaitingItem(id: e.key, kind: e.value.kind, heldAt: e.value.heldAt),
     ]);
     _describer.sync({for (final e in _held.entries) e.key: e.value.kind});
@@ -317,16 +346,7 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
   Future<void> ingest() {
     _ingestStarted = true;
     return _locked(() async {
-      try {
-        airtime.setOn(await _readAirtimeAuto());
-      } catch (_) {
-        // Unreadable preference: keep what we know (OFF at start).
-      }
-      try {
-        airtime.setOnOther(await _readAirtimeAutoOther());
-      } catch (_) {
-        // Same: keep what we know.
-      }
+      await _refreshAirtimeSwitches();
       List<String>? ids;
       try {
         ids = await _bridge.listHeldIds();
@@ -363,6 +383,16 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
       await _publish();
       if (!_ready.isCompleted) _ready.complete();
     });
+  }
+
+  /// Reads the two airtime switches from the stored choice (an unreadable one keeps what we know: OFF at start). Inside [_locked].
+  Future<void> _refreshAirtimeSwitches() async {
+    try {
+      airtime.setOn(await _readAirtimeAuto());
+    } catch (_) {}
+    try {
+      airtime.setOnOther(await _readAirtimeAutoOther());
+    } catch (_) {}
   }
 
   /// Looks once at held message [id] for a Fuliza draw or repayment and saves
@@ -441,6 +471,11 @@ class RealWaitingRepository implements AutoReadWaitingRepository {
           case ParseOutcome.parsed:
           case ParseOutcome.duplicate:
             _held.remove(id);
+            // 0.2.3 D3: the phone alert of this message leaves the shade once the app has parsed it (an airtime
+            // "Tap Parse" alert stayed after Parse all). A failed cancel never fails the parse.
+            try {
+              await _bridge.cancelAlert(id);
+            } catch (_) {}
           case ParseOutcome.couldNotRead:
             if (h != null) _held[id] = _Held(WaitingKind.unreadable, h.heldAt);
           case ParseOutcome.gone:

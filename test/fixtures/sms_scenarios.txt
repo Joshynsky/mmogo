@@ -4,7 +4,8 @@
 # NOTE   # <domain> | <short note> | expect: <result> key=value key="value with spaces" ...
 # NOTE the lines after it are the message exactly as pasted (keep double spaces, glued words
 # NOTE like Confirmed.on or AMWithdraw, lowercase letters). An empty message is a header only.
-# NOTE result: sendMoney payBill buyGoods agentWithdrawal airtime needsType notParsed tooLong
+# NOTE result: sendMoney payBill buyGoods pochi agentWithdrawal airtime needsType notParsed tooLong
+# NOTE 0.2.3 F3: a name-only message (no phone, no account) is pochi; needsType is now only the paste screen's parse.
 # NOTE keys (only the ones you list are checked; value none means "must be empty"):
 # NOTE   amount=1200.50  fee=7.00  label="JANE DOE"  phone=0712345678  account=998877
 # NOTE   agent=1234567  labellen=200 (label length, for very long agent text)
@@ -79,10 +80,10 @@ CV5B6N7M8L Confirmed. Ksh2,400.00 paid to DEMO SUPERMARKET LTD. on 12/10/26 at 4
 # BuyGoods | NO trailing dot after the merchant | expect: notParsed
 JK9L8K7J6H Confirmed. Ksh120.00 paid to SAMPLE KIOSK on 12/10/26 at 10:10 AM. New M-PESA balance is Ksh500.00. Transaction cost, Ksh0.00.
 
-# NameOnly | Pochi style, name only | expect: needsType amount=150.00 fee=0.00 label="Sample Person"
+# NameOnly | Pochi style, name only | expect: pochi amount=150.00 fee=0.00 label="Sample Person"
 POI1U2Y3T4 Confirmed. Ksh150.00 sent to Sample Person on 8/10/26 at 4:45 PM. New M-PESA balance is Ksh800.00. Transaction cost, Ksh0.00.
 
-# NameOnly | upper case name, fee > 0 | expect: needsType amount=700.00 fee=7.00 label="DEMO TAILORING"
+# NameOnly | upper case name, fee > 0 | expect: pochi amount=700.00 fee=7.00 label="DEMO TAILORING"
 TR2E3W4Q5A Confirmed. Ksh700.00 sent to DEMO TAILORING on 12/10/26 at 2:30 PM. New M-PESA balance is Ksh1,300.00. Transaction cost, Ksh7.00.
 
 # NameOnly | name with a digit | expect: notParsed

@@ -23,8 +23,9 @@ class NameOnlyState {
   /// remembered answer is stored under THIS key, never the live Name field.
   String key = '';
 
-  /// `'memory'` (a remembered answer filled the type) or `'chosen'` (the user
-  /// chose in the ask); null while pending.
+  /// `'memory'` (a remembered answer filled the type), `'chosen'` (the user
+  /// chose in the ask) or `'default'` (0.2.3 F3: no remembered answer, filled
+  /// as Pochi, not chosen by the user); null while pending.
   String? how;
 
   /// The "Remember this choice" tick. Lives here so it survives a reopen.
@@ -57,6 +58,9 @@ class NameOnlyState {
   /// unchanged remembered answer (that writes nothing, not even a fresh time).
   bool shouldRemember({required bool captureOn, required SmsSourceType? type}) {
     if (!active || pending || key.isEmpty) return false;
+    // 0.2.3 F3: a Pochi the app filled by default is not the user's answer;
+    // nothing is written unless they choose (Change, then a type).
+    if (how == 'default') return false;
     if (!captureOn || !tick) return false;
     if (type != SmsSourceType.sendMoney && type != SmsSourceType.pochi) return false;
     if (remembered != null && remembered!.type == type) return false;

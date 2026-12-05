@@ -29,7 +29,7 @@ Future<void> _pump(WidgetTester tester, {bool dark = false, double scale = 1.0, 
         ),
         child: child!,
       ),
-      home: const PrivacyScreen(),
+      home: const PrivacyScreen(autoRead: false),
     ),
   );
   await tester.pumpAndSettle();

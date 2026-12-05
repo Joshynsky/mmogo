@@ -53,12 +53,12 @@ void main() {
       'details-off button': ('Turn it on in Settings', kHardTurnOnInSettings),
       'paybill line': ('Paybill payments always ask first.', kHardPaybillAlwaysAsks),
       'suggest from': ('Suggest from:', kHardSuggestFrom),
-      'last 10 payments': ('Last 10 payments', kHardSuggestLast10),
+      'last 7 payments': ('Last 7 payments', kHardSuggestLast10),
       'categories I choose': ('Categories I choose', kHardSuggestChoose),
       'how suggest works title': ('How Suggest works', kHardSuggestHowTitle),
       'how suggest works, last 10': (
         "When you pay Bob, the alert says Tap Parse. Then mmogo suggests the categories you used most in Bob's "
-            'last 10 payments. Nothing records without a tap.',
+            'last 7 payments. Nothing records without a tap.',
         hardSuggestHowLast10('Bob'),
       ),
       'how suggest works, chosen': (
@@ -68,11 +68,11 @@ void main() {
       ),
       'alert preview': ('Your alert will show:', kHardSuggestAlertPreview),
       'none chosen': ('None chosen yet', kHardSuggestNoneChosen),
-      'must-choose error': ('Choose at least one category, or pick Last 10 payments.', kHardSuggestNeedOne),
+      'must-choose error': ('Choose at least one category, or pick Last 7 payments.', kHardSuggestNeedOne),
       'undo pill': ('Undone. Bob stays on Auto-record.', hardUndoStays('Bob')),
       'pause pill': ('Auto-record paused. Your settings are kept.', kHardPausedToast),
       'page forget button': ('Forget all people', kHardForgetButton),
-      'suggests from last 10': ('Suggests from last 10 payments', kHardSuggestsFromLast10),
+      'suggests from last 10': ('Suggests from last 7 payments', kHardSuggestsFromLast10),
       'set up title': ('Set up a recipient', kHardSetUpTitle),
       'set up button': ('Set up', kHardSetUpButton),
       'recently recorded': ('Recently recorded', kHardRecentlyRecorded),

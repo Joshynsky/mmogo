@@ -21,7 +21,7 @@ class WithdrawalRule {
   static final RegExp _re = RegExp(
     r'^([A-Z0-9]{10})\s*Confirmed\.\s*on\s+'
     '$kDatePattern\\s+at\\s+$kTimePattern\\s*'
-    r'Withdraw\s+Ksh([\d,]+\.\d{2})\s+from\s+(\d{1,20})\s+-\s+'
+    r'Withdraw\s+' '$kCurrency' r'([\d,]+\.\d{2})\s+from\s+(\d{1,20})\s+-\s+'
     r'([\s\S]+?)\s*(?=New M-PESA balance|Transaction cost,|$)'
     '[\\s\\S]*?$kFeePattern',
   );

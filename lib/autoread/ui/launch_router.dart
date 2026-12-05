@@ -138,7 +138,7 @@ class AutoReadLaunchRouter {
   Future<void> _handle(String id) async {
     if (!isValidHeldId(id)) return;
     final categorize = _categorizeIds.remove(id);
-    final target = (await _targetFor(id)).withCategorize(categorize);
+    final target = await _targetFor(id, categorize: categorize);
     if (!_homeShown) {
       _pending = target; // newest tap wins
       return;
@@ -146,7 +146,15 @@ class AutoReadLaunchRouter {
     _open(target);
   }
 
-  Future<_Target> _targetFor(String id) async {
+  /// Where [id] goes. The waiting list's FIRST emission is the answer: the repository emits only after its first
+  /// full look at the held messages, so an id missing from it is gone.
+  ///
+  /// 0.2.3 W2: on a cold start that first look (database open, every held message inspected, the queued taps
+  /// imported) can take longer than [lookupTimeout]. A plain tap then still opens To do with no row. A Change
+  /// category tap ([categorize]) keeps its row AND its sheet request: the page opens the Categorize sheet once
+  /// its own list names the item, and never for an item that turns out gone or unreadable
+  /// (NotificationsPage._openCategorizeOnce). Before W2 the timeout dropped the request (To do, no sheet).
+  Future<_Target> _targetFor(String id, {bool categorize = false}) async {
     const fallback = _Target(NotifChip.todo, null);
     final repo = waiting;
     if (repo == null) return fallback;
@@ -162,13 +170,16 @@ class AutoReadLaunchRouter {
           return switch (effectiveKind(i, _now())) {
             WaitingKind.readyToParse ||
             WaitingKind.waitingCategory =>
-              _Target(NotifChip.todo, id),
+              _Target(NotifChip.todo, id).withCategorize(categorize),
             WaitingKind.unreadable || WaitingKind.gone => fallback,
           };
         }
       }
+    } on TimeoutException {
+      // The list is not ready yet (cold start). Change category: the row and the sheet wait on the page.
+      if (categorize) return _Target(NotifChip.todo, id, categorize: true);
     } catch (_) {
-      // No answer in time: To do, no row.
+      // No answer: To do, no row.
     } finally {
       unawaited(sub?.cancel());
     }

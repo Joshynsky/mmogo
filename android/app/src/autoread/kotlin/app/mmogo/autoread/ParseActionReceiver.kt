@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * The Parse button and the Later button of the notification. NOT exported, no intent-filter, declared
+ * The Parse button and the Later button of the notification (also the Ask first Yes and, 0.2.3 F1b, the category pick). NOT exported, no intent-filter, declared
  * disabled until the Parse switch is on (see [ParseComponent]). Only our own immutable explicit
  * PendingIntents reach it; the only extra is the hidden held id, which is validated here.
  *
@@ -24,11 +24,30 @@ class ParseActionReceiver : BroadcastReceiver() {
             when (intent.action) {
                 ParseNotifier.ACTION_LATER -> Notifier.cancel(ctx, id)
                 ParseNotifier.ACTION_PARSE -> parse(ctx, id)
-                AskAlert.ACTION_YES -> yes(ctx, id)
+                AskAlert.ACTION_YES -> withLineHold(id) { yes(ctx, id) }
+                RecordedAlert.ACTION_UNDO -> withLineHold(id) { SharedLine.undoRecorded(ctx, id, intent.getLongExtra(RecordedAlert.EXTRA_ROW_ID, -1L)) }
+                PickLogic.ACTION_PICK -> withLineHold(id) { pick(ctx, id, PickLogic.categoryArg(intent.getLongExtra(PickLogic.EXTRA_CATEGORY_ID, -1L))) }
                 else -> return
             }
         } catch (_: Throwable) {
             // A receiver must never crash.
+        }
+    }
+
+    /**
+     * 0.2.3 H1: a Yes or a pick may be recorded at once by a headless writer (SharedLine); that needs the process kept
+     * alive, so the broadcast is held (finished by the writer, or at the latest by its own 7 s timer). No writer
+     * started: finished here, as soon as the work is done. Never throws.
+     */
+    private fun withLineHold(id: String, work: () -> Unit) {
+        val pending = if (LineConfig.ENABLED) try { goAsync() } catch (_: Throwable) { null } else null
+        val hold = pending?.let { WatchdogThread.hold(it, 7_000L) }
+        SharedLine.currentHold = hold
+        try {
+            work()
+        } finally {
+            SharedLine.currentHold = null
+            if (!SharedLine.takeHoldOf(id)) hold?.finish()
         }
     }
 
@@ -40,6 +59,17 @@ class ParseActionReceiver : BroadcastReceiver() {
     private fun yes(ctx: Context, id: String) {
         if (!ParseGuard.mayParse(ctx)) return
         if (AskFirstPrefs.writeYes(ctx, id, System.currentTimeMillis())) AskNotifier.postQueued(ctx, id) else Notifier.cancel(ctx, id)
+    }
+
+    /**
+     * 0.2.3 F1b: the category button of the suggestion alert. Like Yes: a deliberate tap (unlocked phone), same
+     * guards; it only QUEUES the pick ([AskFirstPrefs.writePick]) and leaves the quiet "Queued" line. Item gone,
+     * category no longer active or not offered (a stale alert): nothing is written and the alert is removed.
+     */
+    private fun pick(ctx: Context, id: String, categoryId: Long?) {
+        if (!ParseGuard.mayParse(ctx)) return
+        if (categoryId != null && AskFirstPrefs.writePick(ctx, id, categoryId, System.currentTimeMillis())) AskNotifier.postQueued(ctx, id)
+        else Notifier.cancel(ctx, id)
     }
 
     private fun parse(ctx: Context, id: String) {
@@ -75,7 +105,7 @@ class ParseActionReceiver : BroadcastReceiver() {
             },
             onClaimed = {
                 claimedNotHandedOver = true
-                ParseRunner.submit(ctx, id, pending ?: goAsync())
+                ParseRunner.submit(ctx, id, pending ?: goAsync(), arrival = false)
                 claimedNotHandedOver = false
             },
             onGaveUp = { finishQuietly() },

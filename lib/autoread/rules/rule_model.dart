@@ -23,10 +23,11 @@ enum ReceiverType {
   const ReceiverType(this.code);
 }
 
-/// The one source for which kinds may hold Auto-record: Send Money, Pochi and
-/// Till (buyGoods). Paybill is Ask first at most. Withdrawal and Airtime have
-/// no rule at all.
-bool canHoldAutoRecord(ReceiverType type) => type != ReceiverType.payBill;
+/// The one source for which kinds may hold Auto-record: every kind that has a rule (Send Money, Paybill, Till
+/// (buyGoods) and Pochi). 0.2.3 item 7 (PM 01-12-2026): Paybill follows the others; its rule is keyed on the
+/// business AND the exact account (BUSINESS#account), so Auto-record only ever applies to that one account.
+/// Withdrawal and Airtime have no rule here (Airtime has its own two kinds, set from Set up, then A).
+bool canHoldAutoRecord(ReceiverType type) => true;
 
 /// A valid ceiling is whole cents, 1 up to Ksh 1,000,000 (null means none).
 const int kCeilingMinCents = 1;
@@ -36,7 +37,7 @@ bool isValidCeilingCents(int? c) => c == null || (c >= kCeilingMinCents && c <= 
 /// At most this many chosen Suggest categories per person ("Categories I choose", 0.2.2 item 2 redesign).
 const int kMaxChosenCategories = 2;
 
-/// A storable chosen list: at most [kMaxChosenCategories] ids and no id twice. Empty = "Last 10 payments".
+/// A storable chosen list: at most [kMaxChosenCategories] ids and no id twice. Empty = "Last 7 payments".
 bool isValidChosenCategoryIds(List<int> ids) => ids.length <= kMaxChosenCategories && ids.toSet().length == ids.length;
 
 /// Brings any list into a storable one: duplicates dropped (first kept), then the first
@@ -88,7 +89,7 @@ class ReceiverRule {
   final bool autoPending;
 
   /// The person's chosen Suggest categories, in the order chosen (at most [kMaxChosenCategories]).
-  /// Empty = "Last 10 payments" (the default and every 0.2.1 rule). Held only at Suggested: the
+  /// Empty = "Last 7 payments" (the default and every 0.2.1 rule). Held only at Suggested: the
   /// stores' setLevel clears it for Ask first and Auto-record.
   final List<int> chosenCategoryIds;
 

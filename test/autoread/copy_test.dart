@@ -31,11 +31,15 @@ void main() {
   test('no banned phrase in the Settings, consent and help strings (F10)', () {
     // The Judge allows exactly two "never" sentences (condition 10); only those
     // are removed before the scan, so any other "never" still fails.
+    // PM 04-12-2026 allows a third: the signed Recorded-alert note (kAlertsRecordedNote, privacy check F7).
     for (final s in allSettingsAutoReadCopy()) {
       final t = s
           .toLowerCase()
           .replaceAll(kOtherMessagesLine.toLowerCase(), '')
-          .replaceAll(kDeveloperLine.toLowerCase(), '');
+          .replaceAll(kDeveloperLine.toLowerCase(), '')
+          .replaceAll(kAlertsRecordedNote.toLowerCase(), '')
+          // The setting has a Never choice; the signed F5 lines name it ("or never)").
+          .replaceAll('or never)', '');
       for (final b in [...banned, 'private', 'compliance', 'complies', 'guarantee', 'always', 'no one', 'nobody']) {
         expect(t, isNot(contains(b)), reason: '"$s" has "$b"');
       }

@@ -16,7 +16,7 @@ abstract class RuleStore {
   /// [isValidChosenCategoryIds]. Clears `autoPending`.
   ///
   /// [chosenCategoryIds] (0.2.2 item 2 redesign, decision in code): stored exactly as passed at
-  /// Suggested, like [categoryId] and [ceilingCents] (the default, empty, means "Last 10 payments", so a
+  /// Suggested, like [categoryId] and [ceilingCents] (the default, empty, means "Last 7 payments", so a
   /// caller that must keep a stored list passes it). Ask first and Auto-record always store it empty,
   /// whatever is passed.
   Future<bool> setLevel(

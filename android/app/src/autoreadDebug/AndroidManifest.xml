@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 0.2.3 H1: DEBUG BUILDS ONLY (this source set is merged only into the autoread DEBUG variant, never into a release or
+         "next" release build). The emulator script (tool/line_test/run.py) uses it to put a made-up queued entry in the
+         preferences and to fire the same call the queued alerts make. Exported so `adb shell am broadcast` can reach it;
+         a release APK does not contain it (tool/check_apk_manifest.ps1 checks the release manifest). -->
+    <application>
+        <receiver
+            android:name="app.mmogo.autoread.LineTestReceiver"
+            android:exported="true"/>
+    </application>
+</manifest>

@@ -43,7 +43,8 @@ internal object AskNotifier {
             val nm = ParseNotifier.manager(ctx, heldId) ?: return false
             val b = ParseNotifier.builder(ctx, nm, AskAlert.TEXT_QUEUED)
             b.setContentIntent(ParseNotifier.openApp(ctx, heldId, null))
-            if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(ParsePolicy.SELF_DISMISS_MS)
+            // 0.2.3 F1: after the user's own tap the quiet line STAYS in the shade (no 6 s self-removal), Generic alert time.
+            if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(ParsePolicy.shadeTimeoutMs(false, AutoReadSwitch.alertMinutes(ctx)))
             // 0.2.2 (I2b): the app may already have recorded this Yes (a resume ingest) and cleared the alert; then
             // the "Queued" line would be false. Post only while the mark is still stored; if it went during the post,
             // clear it again (the app removes the mark BEFORE it cancels, so one of the two always wins).
@@ -55,6 +56,7 @@ internal object AskNotifier {
             // 0.2.2 (I2b, B-ARR HANDOFF 1): a Yes tapped from the shade while mmogo is in front is imported at once,
             // the same way as a queued arrival (HardRuleArrival.postQueued). No argument crosses.
             AutoReadBridge.onArrived()
+            SharedLine.queuedSignal(ctx, heldId) // 0.2.3 H1: record it now when safe (see SharedLine); else it stays queued
         }
     }
 

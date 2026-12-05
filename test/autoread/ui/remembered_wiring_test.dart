@@ -93,8 +93,6 @@ Future<void> _pump(WidgetTester t, AirtimeAutoController? c, RecipientMemory mem
   await t.pumpAndSettle();
 }
 
-bool _sw(WidgetTester t, String key) => t.widget<Switch>(find.byKey(Key(key))).value;
-
 Future<void> _openTab2(WidgetTester t) async {
   await t.tap(find.text(_row));
   await t.pumpAndSettle();
@@ -109,15 +107,15 @@ void main() {
     final mem = await _seeded();
     final c = _controller();
     await _pump(t, c, mem);
+    // 0.2.3 item 7: the tab has no airtime switches; a SET kind is a row (the kinds are set from Set up, which needs
+    // the rules deps this wiring test does not have), so the controller is flipped as the Set up sheet does.
+    await c.onSwitch(true);
+    await c.onSwitchOther!(true);
     await _openTab2(t);
-    await t.tap(find.byKey(const Key('autoRecordMyself')));
-    await t.pumpAndSettle();
+    expect(find.byKey(const Key('airtimeRow.myself')), findsOneWidget);
+    expect(find.byKey(const Key('airtimeRow.other')), findsOneWidget);
     expect(c.on, isTrue);
-    expect(c.onOther, isFalse);
-    await t.tap(find.byKey(const Key('autoRecordOther')));
-    await t.pumpAndSettle();
     expect(c.onOther, isTrue);
-    expect(_sw(t, 'autoRecordOtherSwitch'), isTrue);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text(_sub2), findsOneWidget);
@@ -126,7 +124,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Auto-record airtime: 1 of 2 on · 1 name, kept on this phone'), findsOneWidget);
     await _openTab2(t);
-    expect(_sw(t, 'autoRecordMyselfSwitch'), isFalse);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsNothing); // turned off: the row is gone
+    expect(find.byKey(const Key('airtimeRow.other')), findsOneWidget);
     expect(find.byKey(const Key('autoAirtimeCard')), findsNothing);
   });
 
@@ -136,8 +135,8 @@ void main() {
     await _pump(t, c, mem);
     expect(find.text(_sub0), findsOneWidget);
     await _openTab2(t);
-    await t.tap(find.byKey(const Key('autoRecordMyself')));
-    await t.tap(find.byKey(const Key('autoRecordOther')));
+    await c.onSwitch(true);
+    await c.onSwitchOther!(true);
     await t.pumpAndSettle();
     await t.pageBack();
     await t.pumpAndSettle();
@@ -150,8 +149,8 @@ void main() {
     final c = _controller();
     await _pump(t, c, mem);
     await _openTab2(t);
-    await t.tap(find.byKey(const Key('autoRecordMyself')));
-    await t.tap(find.byKey(const Key('autoRecordOther')));
+    await c.onSwitch(true);
+    await c.onSwitchOther!(true);
     await t.pumpAndSettle();
     final p = await SharedPreferences.getInstance();
     expect(p.getKeys().difference(before), {kAirtimeAutoPrefKey, kAirtimeAutoOtherPrefKey});
@@ -161,17 +160,34 @@ void main() {
     await _pump(t, c2, mem);
     expect(find.text(_sub2), findsOneWidget);
     await _openTab2(t);
-    expect(_sw(t, 'autoRecordMyselfSwitch'), isTrue);
-    expect(_sw(t, 'autoRecordOtherSwitch'), isTrue);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsOneWidget);
+    expect(find.byKey(const Key('airtimeRow.other')), findsOneWidget);
+  });
+
+  testWidgets('item 7: the row opens its rule sheet; Turn off Auto-record goes through the old switch and the row goes', (t) async {
+    final mem = await _seeded();
+    final c = _controller();
+    await c.onSwitch(true);
+    await _pump(t, c, mem);
+    await _openTab2(t);
+    await t.tap(find.byKey(const Key('airtimeRow.myself')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('airtimeRuleSheet')), findsOneWidget);
+    await t.tap(find.byKey(const Key('airtimeSheetTurnOff')));
+    await t.pumpAndSettle();
+    expect(c.on, isFalse);
+    expect((await SharedPreferences.getInstance()).getBool(kAirtimeAutoPrefKey), isFalse);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsNothing);
   });
 
   testWidgets('deep link: openAutoRecord opens on the second tab', (t) async {
     final mem = await _seeded();
     final c = _controller();
+    await c.onSwitch(true);
     await _pump(t, c, mem);
     _nav.currentState!.pushNamed(Routes.rememberedRecipients, arguments: const RememberedRouteArgs(openAutoRecord: true));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('autoRecordMyself')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('airtimeRow.myself')).hitTestable(), findsOneWidget);
   });
 
   testWidgets('standard build wiring: the 0.1.3 row and page, no tabs', (t) async {

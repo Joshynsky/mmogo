@@ -1,7 +1,8 @@
 // 0.2.2 item 2 redesign, slice I2a: the Remembered page's second tab with the REAL slots (hardRuleSlotsFor):
 //  - the bottom bar's Set up opens the Set up sheet; a row opens that person's sheet with the row's
 //    "{k} payments"; back on the Set up sheet when it closes; the tab reloads after the sheet closes;
-//  - the Airtime chip closes the sheet and brings the tab's Airtime switches into view (PM Q3);
+//  - the A chip lists For myself / For another number; a kind row opens the airtime rule sheet; Auto-record + Save
+//    sets it and the main page shows it as a row (0.2.3 item 7);
 //  - no Set up list -> no Set up button; Record receiver details OFF -> no bottom bar at all;
 //  - a page row tap (levels_tab `_openSheet`) gets the chips picker (with the person's name) and the count.
 // Fakes only, invented names. Dormant: debugAutoRecordUiOverride set per test and reset in tearDown.
@@ -27,7 +28,7 @@ import '../../../support/redesign_fakes.dart';
 const _tim = '0722123555';
 const _mary = '0733444777';
 
-/// Tim on Ask first plus 14 more Ask first people, so the Airtime switches start below the screen.
+/// Tim on Ask first plus 14 more Ask first people.
 Future<FakeRuleStore> _store() => hardTestStore([
       hardTestRule(_tim, name: 'Tim', level: RuleLevel.askFirst, categoryId: 1),
       for (var i = 0; i < 14; i++)
@@ -39,11 +40,16 @@ FakeSetupRecipientsSource _setup() => FakeSetupRecipientsSource([
       setupTestRecipient(_mary, name: 'Mary Wanjiku', maskedNumber: '0733***777', paymentCount: 3),
     ]);
 
-Future<void> _pump(WidgetTester t, LevelsDeps deps, {bool details = true}) async {
+Future<AirtimeAutoController> _pump(WidgetTester t, LevelsDeps deps, {bool details = true}) async {
   t.view.physicalSize = const Size(390, 800);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final airtime = AirtimeAutoController(onSwitch: (_) async {}, onSwitchOther: (_) async {}, onUndo: (_) async {});
+  late AirtimeAutoController airtime;
+  airtime = AirtimeAutoController(
+    onSwitch: (v) async => airtime.setOn(v),
+    onSwitchOther: (v) async => airtime.setOnOther(v),
+    onUndo: (_) async {},
+  );
   await t.pumpWidget(AppPaletteScope(
     controller: AppPaletteController('ocean', 'light'),
     child: MaterialApp(
@@ -54,6 +60,7 @@ Future<void> _pump(WidgetTester t, LevelsDeps deps, {bool details = true}) async
     ),
   ));
   await t.pumpAndSettle();
+  return airtime;
 }
 
 Finder _setupRow(String name) => find.byWidgetPredicate((w) => w is SetupRow && w.recipient.displayName == name);
@@ -86,16 +93,38 @@ void main() {
     expect(setup.calls, hasLength(2)); // and read its list again
   });
 
-  testWidgets('the Airtime chip closes the sheet and scrolls the tab to the Airtime switches', (t) async {
+  testWidgets('the A chip lists the two kinds; For myself -> rule sheet -> Auto-record -> Save; the page shows the row', (t) async {
     final deps = redesignTestDeps(store: await _store(), pause: FakeHardRulePausePort(), setup: _setup());
-    await _pump(t, deps);
-    expect(find.byKey(kLevelsAirtimeHeaderKey).hitTestable(), findsNothing); // below the screen at first
+    final air = await _pump(t, deps);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsNothing); // nothing set: no row
+    await t.scrollUntilVisible(find.byKey(const Key('airtimeMainHint')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const Key('airtimeMainHint')), findsOneWidget); // and the one-line hint, below the list
+    await t.drag(find.byKey(const Key('levelsTab')), const Offset(0, 3000));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('hardSetUpButton')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('setupType.airtime')));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('setupSheet')), findsNothing);
-    expect(find.byKey(kLevelsAirtimeHeaderKey).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('setupSheet')), findsOneWidget); // no longer a link: the sheet stays
+    expect(find.byKey(const Key('setupAirRow.myself')), findsOneWidget);
+    expect(find.byKey(const Key('setupAirRow.other')), findsOneWidget);
+    await t.tap(find.byKey(const Key('setupAirRow.myself')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('airtimeRuleSheet')), findsOneWidget);
+    await t.tap(find.byKey(const Key('levelChoiceautoRecord')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('airtimeSheetSave')));
+    await t.pumpAndSettle();
+    expect(air.on, isTrue);
+    expect(air.onOther, isFalse);
+    expect(find.byKey(const Key('airtimeRuleSheet')), findsNothing);
+    expect(find.byKey(const Key('setupSheet')), findsOneWidget); // back on Set up, which now tags the kind
+    expect(find.byKey(const Key('setupTag.autoRecord')), findsOneWidget);
+    await t.tap(find.byKey(const Key('setupBack')));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.byKey(const Key('airtimeRow.myself')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const Key('airtimeRow.myself')), findsOneWidget);
+    expect(find.byKey(const Key('airtimeMainHint')), findsNothing);
   });
 
   testWidgets('no Set up list: the bar has no Set up button; details OFF: no bottom bar at all', (t) async {

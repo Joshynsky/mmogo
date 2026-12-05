@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../autoread/autoread_feature.dart';
 import '../../autoread/ui/whats_new_autoread_copy.dart';
-import '../copy/data_copy.dart';
 import '../copy/whats_new_pager_copy.dart';
 import '../screens/settings/settings_targets.dart';
 
@@ -70,88 +69,55 @@ WhatsNewItem _more(String id, String title, String summary, List<String> paragra
 List<WhatsNewItem> whatsNewItems() => [
   if (kAutoReadCompiled) ...const [
     WhatsNewItem(
-      id: 'autorecord',
+      id: 'alerts',
       origin: kWhatsNewTagNew,
-      title: kWhatsNewAutoRecordTitle,
-      summary: kWhatsNewAutoRecordSummary,
-      paragraphs: kWhatsNewAutoRecordBody,
-      settingsTarget: kSettingsTargetRemembered,
+      title: kWhatsNewAlertsTitle,
+      summary: kWhatsNewAlertsSummary,
+      paragraphs: [kWhatsNewAlertsBody],
     ),
     WhatsNewItem(
-      id: 'pause',
+      id: 'background',
       origin: kWhatsNewTagNew,
-      title: kWhatsNewPauseTitle,
-      summary: kWhatsNewPauseSummary,
-      paragraphs: [kWhatsNewPauseBody],
-    ),
-    WhatsNewItem(
-      id: 'suggest',
-      origin: kWhatsNewTagNew,
-      title: kWhatsNewSuggestTitle,
-      summary: kWhatsNewSuggestSummary,
-      paragraphs: [kWhatsNewSuggestBody],
-    ),
-    WhatsNewItem(
-      id: 'reset',
-      origin: kWhatsNewTagNew,
-      title: kWhatsNewResetTitle,
-      summary: kWhatsNewResetSummary,
-      paragraphs: [kWhatsNewResetBody],
+      title: kWhatsNewBackgroundTitle,
+      summary: kWhatsNewBackgroundSummary,
+      paragraphs: [kWhatsNewBackgroundBody],
     ),
   ],
   const WhatsNewItem(
-    id: 'search',
+    id: 'ksh',
     origin: kWhatsNewTagNew,
-    title: kWhatsNewSearchTitle,
-    summary: kWhatsNewSearchSummary,
-    paragraphs: [kWhatsNewSearchBody],
+    title: kWhatsNewKshTitle,
+    summary: kWhatsNewKshSummary,
+    paragraphs: [kWhatsNewKshBody],
   ),
   const WhatsNewItem(
-    id: 'regroup',
+    id: 'pochi',
     origin: kWhatsNewTagNew,
-    title: kWhatsNewRegroupTitle,
-    summary: kWhatsNewRegroupSummary,
-    paragraphs: [kAutoReadCompiled ? kWhatsNewAutoRegroupBody : kWhatsNewRegroupBody],
-  ),
-  const WhatsNewItem(
-    id: 'black',
-    origin: kWhatsNewTagNew,
-    title: kWhatsNewBlackTitle,
-    summary: kWhatsNewBlackSummary,
-    paragraphs: [kWhatsNewBlackBody],
+    title: kWhatsNewPochiTitle,
+    summary: kWhatsNewPochiSummary,
+    paragraphs: [kWhatsNewPochiBody],
   ),
   if (kAutoReadCompiled)
     const WhatsNewItem(
-      id: 'backups',
+      id: 'airtime',
       origin: kWhatsNewTagNew,
-      title: kWhatsNewAutoBackupsTitle,
-      summary: kWhatsNewAutoBackupsSummary,
-      paragraphs: ['$kWhatsNewAutoBackupsIntro $kWhatsNewAutoBackupsOlder $kBackupNotRestorableByOlderV6', kWhatsNewAutoBackupsKeepIt],
-    )
-  else
-    const WhatsNewItem(
-      id: 'backups',
-      origin: kWhatsNewTagNew,
-      title: kWhatsNewBackupsTitle,
-      summary: kWhatsNewBackupsSummary,
-      paragraphs: [kWhatsNewBackupsBody],
+      title: kWhatsNewAirtimeTitle,
+      summary: kWhatsNewAirtimeSummary,
+      paragraphs: [kWhatsNewAirtimeBody],
+      settingsTarget: kSettingsTargetRemembered,
     ),
-  const WhatsNewItem(
-    id: 'ocean',
-    origin: kWhatsNewTagNew,
-    title: kWhatsNewOceanTitle,
-    summary: kWhatsNewOceanSummary,
-    paragraphs: [kWhatsNewOceanBody],
-  ),
   // More changes (fold).
-  _more('home', kWhatsNewHomeTitle, kWhatsNewHomeSummary, [kWhatsNewHomeBody]),
-  _more('samename', kWhatsNewSameNameTitle, kWhatsNewSameNameBody, [kWhatsNewSameNameBody]),
-  _more('notnow', kWhatsNewNotNowTitle, kWhatsNewNotNowBody, [kWhatsNewNotNowBody]),
-  _more('receiver', kWhatsNewReceiverTitle, kWhatsNewReceiverBody, [kWhatsNewReceiverBody]),
   if (kAutoReadCompiled) ...[
-    _more('todo', kWhatsNewTodoTitle, kWhatsNewTodoBody, [kWhatsNewTodoBody]),
-    _more('fixes', kWhatsNewFixesTitle, kWhatsNewFixesSummary, [kWhatsNewFixesBody]),
+    _more('last7', kWhatsNewLast7Title, kWhatsNewLast7Body, [kWhatsNewLast7Body]),
+    _more('notnowalert', kWhatsNewNotNowAlertTitle, kWhatsNewNotNowAlertBody, [kWhatsNewNotNowAlertBody]),
+    _more('alertdetails', kWhatsNewAlertDetailsTitle, kWhatsNewAlertDetailsBody, [kWhatsNewAlertDetailsBody]),
+    _more('paybill', kWhatsNewPaybillTitle, kWhatsNewPaybillBody, [kWhatsNewPaybillBody]),
   ],
+  _more('editsheet', kWhatsNewEditSheetTitle, kWhatsNewEditSheetBody, [
+    kWhatsNewEditSheetBody,
+    if (kAutoReadCompiled) kWhatsNewEditSheetRuleBody,
+  ]),
+  _more('namenote', kWhatsNewNameNoteTitle, kWhatsNewNameNoteBody, [kWhatsNewNameNoteBody]),
   // Last.
   if (kAutoReadCompiled)
     const WhatsNewItem(
@@ -178,5 +144,5 @@ List<WhatsNewItem> whatsNewItems() => [
 /// The line under the title for this build.
 String whatsNewIntro() => kWhatsNewIntro;
 
-/// The Updates entry's text for this build (the auto-read build adds its Auto-record line).
-String whatsNewEntryBody() => kAutoReadCompiled ? '$kWhatsNewEntryBody $kWhatsNewAutoEntryExtra' : kWhatsNewEntryBody;
+/// The Updates entry's text for this build (the auto-read build has its own line).
+String whatsNewEntryBody() => kAutoReadCompiled ? kWhatsNewAutoEntry : kWhatsNewEntryBody;

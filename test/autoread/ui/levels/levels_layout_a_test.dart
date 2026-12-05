@@ -202,7 +202,7 @@ Future<void> _tapGroup(WidgetTester t, RuleLevel l) async {
 
 /// Test slots: a 60 px pause switch, a 10 px review line, a bottom bar with a Set up button when the tab
 /// gives it one ([seen] records what the bar received).
-LevelsSlots _testSlots({List<VoidCallback?>? seen, Future<void> Function(BuildContext)? onSetUp}) => LevelsSlots(
+LevelsSlots _testSlots({List<VoidCallback?>? seen, Future<void> Function(BuildContext, AirtimeAutoController)? onSetUp}) => LevelsSlots(
   pauseSwitch: (_) => const SizedBox(key: Key('slotPause'), height: 60),
   reviewLine: (_) => const SizedBox(key: Key('slotReview'), height: 10),
   bottomBar: (_, setUp) {
@@ -302,7 +302,7 @@ void main() {
   });
 
   // I2: in 0.2.2 a stored chosen list (a restored `sc`) does NOT change the row line (chosen lists are 0.2.3).
-  testWidgets('Suggested lists every Suggested person; every row says "Suggests from last 10 payments", a chosen list too', (t) async {
+  testWidgets('Suggested lists every Suggested person; every row says "Suggests from last 7 payments", a chosen list too', (t) async {
     final r = _Rig();
     await r.seed();
     await r.store.saveRule(hardTestRule(_grace, name: 'Grace', categoryId: 2).copyWith(chosenCategoryIds: [3, 1]));
@@ -356,7 +356,7 @@ void main() {
   testWidgets('first time, nobody at all: the first-time line (a live region), no groups; the bottom bar keeps Set up', (t) async {
     final sem = t.ensureSemantics();
     final r = _Rig(knownPeople: const []);
-    await _pump(t, r, slots: _testSlots(onSetUp: (_) async {}));
+    await _pump(t, r, slots: _testSlots(onSetUp: (_, _) async {}));
     expect(find.text(kHardPageFirstTime), findsOneWidget);
     expect(t.getSemantics(find.byKey(const Key('levelsEmpty'))).getSemanticsData().flagsCollection.isLiveRegion, isTrue);
     expect(find.byKey(const Key('levelGroup.suggested')), findsNothing);
@@ -367,7 +367,7 @@ void main() {
   testWidgets('details OFF: ONE card (signed text) + Turn it on in Settings (44 px); no groups, no slots', (t) async {
     final r = _Rig()..details = false;
     await r.seed();
-    await _pump(t, r, slots: _testSlots(onSetUp: (_) async {}));
+    await _pump(t, r, slots: _testSlots(onSetUp: (_, _) async {}));
     expect(find.byKey(const Key('levelsDetailsOff')), findsOneWidget);
     expect(find.text(kHardDetailsOffCard), findsOneWidget);
     expect(find.text(kHardTurnOnInSettings), findsOneWidget);
@@ -427,7 +427,9 @@ void main() {
     await t.pumpAndSettle();
     expect(_y(t, const Key('slotPause')), pauseY); // pinned
     expect(_y(t, const Key('slotBar')), barY); // pinned
-    expect(find.byKey(const Key('slotReview')), findsNothing); // scrolled away with the list
+    // The review line is part of the scrolling list (0.2.3 item 7: the list got shorter without the airtime switches,
+    // so it may no longer scroll far enough to take it away; where it sits is the promise).
+    expect(find.descendant(of: find.byKey(const Key('levelsTab')), matching: find.byKey(const Key('slotReview'))), findsOneWidget);
   });
 
   testWidgets('slots on a short screen: the pause switch scrolls with the list', (t) async {
@@ -451,7 +453,7 @@ void main() {
       r,
       slots: _testSlots(
         seen: seen,
-        onSetUp: (c) async {
+        onSetUp: (c, _) async {
           opened++;
           await r.store.saveRule(hardTestRule('0733000111', name: 'Wanjiru', level: RuleLevel.autoRecord, categoryId: 2));
         },
@@ -594,7 +596,7 @@ void main() {
         scale: c.$1,
         dark: c.$2,
         dir: c.$3,
-        slots: _testSlots(onSetUp: (_) async {}),
+        slots: _testSlots(onSetUp: (_, _) async {}),
         size: const Size(390, 800),
       );
       expect(t.takeException(), isNull);

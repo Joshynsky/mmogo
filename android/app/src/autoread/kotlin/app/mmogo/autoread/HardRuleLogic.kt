@@ -43,14 +43,18 @@ internal object HardRuleLogic {
 
     private val TYPES = setOf("SM", "PB", "BG", "PO")
 
-    /** Same as Dart canHoldAutoRecord: Send Money, Till and Pochi; never Paybill. */
-    fun canHold(kind: String): Boolean = kind == "SM" || kind == "BG" || kind == "PO"
+    /** Same as Dart canHoldAutoRecord: every kind with a rule (0.2.3 item 7, PM 01-12: Paybill follows the others). */
+    fun canHold(kind: String): Boolean = kind == "SM" || kind == "PB" || kind == "BG" || kind == "PO"
 
-    /** Dart mirror: ruleKindOfSource (the waiting item's `type` is SmsSourceType.name). Pochi, withdrawal, airtime: null. */
+    /**
+     * Dart mirror: ruleKindOfSource (the waiting item's `type` is SmsSourceType.name). 0.2.3 (PM 01-12-2026): Pochi
+     * has its own kind "PO", keyed by the name. Withdrawal, airtime, anything else: null.
+     */
     fun kindOfSource(source: String?): String? = when (source) {
         "sendMoney" -> "SM"
         "payBill" -> "PB"
         "buyGoods" -> "BG"
+        "pochi" -> "PO"
         else -> null
     }
 

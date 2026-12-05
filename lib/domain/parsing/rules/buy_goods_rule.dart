@@ -7,7 +7,7 @@ class BuyGoodsRule {
   BuyGoodsRule._();
 
   static final RegExp _re = RegExp(
-    r'^([A-Z0-9]{10})\s+Confirmed\.\s+Ksh([\d,]+\.\d{2})\s+paid to\s+(.+?)\.\s*on\s+'
+    r'^([A-Z0-9]{10})\s+Confirmed\.\s+' '$kCurrency' r'([\d,]+\.\d{2})\s+paid to\s+(.+?)\.\s*on\s+'
     '$kDatePattern\\s+at\\s+$kTimePattern\\b'
     '[\\s\\S]*?$kFeePattern',
   );

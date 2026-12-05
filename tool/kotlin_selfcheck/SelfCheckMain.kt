@@ -47,5 +47,25 @@ fun main() {
     println("HardRule parity (0.2.2 B2, " + HardRuleSelfCheck.count + " checks): " + (if (hard.isEmpty()) "ALL PASS" else "FAILS=" + hard.size))
     failed += hard.size
 
+    val pick = PickSelfCheck.runAll()
+    pick.forEach { println("  FAIL: $it") }
+    println("Pick (0.2.3 F1b): " + (if (pick.isEmpty()) "ALL PASS" else "FAILS=" + pick.size))
+    failed += pick.size
+
+    val safety = ArrivalSafetySelfCheck.runAll(System.getProperty("mmogo.src"))
+    safety.forEach { println("  FAIL: " + it) }
+    println("ArrivalSafety (0.2.3 F1c): " + (if (safety.isEmpty()) "ALL PASS" else "FAILS=" + safety.size))
+    failed += safety.size
+
+    val line = LineGateSelfCheck.runAll()
+    line.forEach { println("  FAIL: " + it) }
+    println("LineGate (0.2.3 H1, " + LineGateSelfCheck.count + " checks): " + (if (line.isEmpty()) "ALL PASS" else "FAILS=" + line.size))
+    failed += line.size
+
+    val rec = RecordedAlertSelfCheck.runAll()
+    rec.forEach { println("  FAIL: " + it) }
+    println("RecordedAlert (0.2.3 H2, " + RecordedAlertSelfCheck.count + " checks): " + (if (rec.isEmpty()) "ALL PASS" else "FAILS=" + rec.size))
+    failed += rec.size
+
     if (failed != 0) System.exit(1)
 }

@@ -85,9 +85,23 @@ class PersonSheetHeader extends StatelessWidget {
 /// carries a check mark (not colour only). [autoAllowed] false = Auto-record greyed, said "disabled" to a
 /// screen reader with the Paybill reason, and taps on it do nothing. Stacked above 150% text.
 class PersonLevelChoice extends StatelessWidget {
-  const PersonLevelChoice({super.key, required this.selected, required this.autoAllowed, this.onPick});
-  final RuleLevel selected;
+  const PersonLevelChoice({
+    super.key,
+    required this.selected,
+    required this.autoAllowed,
+    this.onPick,
+    this.onlyAuto = false,
+    this.reason = kHardPaybillAlwaysAsks,
+  });
+  /// The chosen level; null = none shown as chosen (the airtime sheet before its first tap).
+  final RuleLevel? selected;
   final bool autoAllowed;
+
+  /// 0.2.3 item 7 (airtime): Suggest and Ask first are greyed too; only Auto-record can be chosen.
+  final bool onlyAuto;
+
+  /// The spoken reason on a greyed button.
+  final String reason;
 
   /// Null while saving (every button inert).
   final ValueChanged<RuleLevel>? onPick;
@@ -102,7 +116,8 @@ class PersonLevelChoice extends StatelessWidget {
           key: Key('levelChoice${l.name}'),
           level: l,
           on: selected == l,
-          enabled: l != RuleLevel.autoRecord || autoAllowed,
+          enabled: onlyAuto ? l == RuleLevel.autoRecord : (l != RuleLevel.autoRecord || autoAllowed),
+          reason: reason,
           onTap: onPick == null ? null : () => onPick!(l),
         ),
     ];
@@ -141,10 +156,12 @@ class PersonLevelChoice extends StatelessWidget {
 }
 
 class _LevelButton extends StatelessWidget {
-  const _LevelButton({super.key, required this.level, required this.on, required this.enabled, this.onTap});
+  const _LevelButton(
+      {super.key, required this.level, required this.on, required this.enabled, required this.reason, this.onTap});
   final RuleLevel level;
   final bool on;
   final bool enabled;
+  final String reason;
   final VoidCallback? onTap;
 
   @override
@@ -158,7 +175,7 @@ class _LevelButton extends StatelessWidget {
       checked: on,
       enabled: enabled,
       button: true,
-      label: enabled ? words : '$words. $kHardPaybillAlwaysAsks',
+      label: enabled ? words : '$words. $reason',
       excludeSemantics: true,
       onTap: tap,
       child: Material(
@@ -228,7 +245,10 @@ class PersonHowBox extends StatelessWidget {
 
 /// "Paybill payments always ask first." with an amber bar at the start edge (mock p-paybill `.why`).
 class PersonPaybillLine extends StatelessWidget {
-  const PersonPaybillLine({super.key});
+  const PersonPaybillLine({super.key, this.text = kHardPaybillAlwaysAsks});
+
+  /// The reason; the airtime sheet (0.2.3 item 7) passes its own.
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +259,7 @@ class PersonPaybillLine extends StatelessWidget {
       decoration: BoxDecoration(
         border: BorderDirectional(start: BorderSide(color: p.sun, width: 3)),
       ),
-      child: Text(kHardPaybillAlwaysAsks, style: TextStyle(fontSize: 13.5, height: 1.35, color: p.softInk)),
+      child: Text(text, style: TextStyle(fontSize: 13.5, height: 1.35, color: p.softInk)),
     );
   }
 }

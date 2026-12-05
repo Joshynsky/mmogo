@@ -286,8 +286,9 @@ class _AddScreenState extends State<AddScreen> {
 
   /// A name-only message fills everything that does not depend on the type
   /// (code, amount, fee, When) at once, with the type still UNDECIDED
-  /// ([_ask].pending); then memory is asked, and on a miss the ask opens. This
-  /// runs after the paste sheet has closed.
+  /// ([_ask].pending); then memory is asked. 0.2.3 F3 (PM choice B): on a miss
+  /// it fills as Pochi (`how: 'default'`), and Change opens the ask. This runs
+  /// after the paste sheet has closed.
   void _onNameOnly(NameOnlyFields f) {
     final gen = ++_parseGen;
     setState(() {
@@ -333,26 +334,36 @@ class _AddScreenState extends State<AddScreen> {
       case Resolved(:final fields):
         _applyAnswer(fields.sourceType, how: 'memory', rule: rule);
       case NeedsType():
-        await _openAsk();
+        // 0.2.3 F3: a name-only message is Pochi unless remembered otherwise.
+        _applyAnswer(SmsSourceType.pochi, how: 'default');
     }
   }
 
   Future<void> _openAsk({bool change = false}) async {
     if (!_ask.active) return;
     final gen = _parseGen;
-    if (change) _ask.tick = false; // the mock: Change reopens the ask with the tick OFF
+    // 0.2.3 F3: Change on a default Pochi is the FIRST choice for this name, so
+    // the tick keeps its first-answer state and label ("Remember this choice").
+    final firstChoice = _ask.how == 'default';
+    if (change && !firstChoice) _ask.tick = false; // the mock: Change reopens the ask with the tick OFF
     final current = _ask.pending ? null : _draft.smsSourceType;
     final picked = await showNameOnlyAsk(
       context,
       name: _ask.name,
       current: current,
       showTick: _captureIdentity,
-      change: current != null,
+      change: current != null && !firstChoice,
       tick: _ask.tick,
       onTick: (v) => _ask.tick = v,
     );
-    // Closed without a choice (Back, scrim, Esc, swipe) or the same type: nothing changes.
-    if (!mounted || gen != _parseGen || picked == null || picked == current) return;
+    // Closed without a choice (Back, scrim, Esc, swipe): nothing changes.
+    if (!mounted || gen != _parseGen || picked == null) return;
+    if (picked == current) {
+      // The same type: nothing changes, except that confirming the default Pochi
+      // makes it the user's choice (remembered after the save when the tick is on).
+      if (firstChoice) setState(() => _ask.how = 'chosen');
+      return;
+    }
     _applyAnswer(picked, how: 'chosen');
   }
 
@@ -749,6 +760,7 @@ class _AddScreenState extends State<AddScreen> {
                     else
                       NameOnlyMarker(
                         remembered: _ask.how == 'memory',
+                        defaulted: _ask.how == 'default',
                         typeName: _draft.typeLabel,
                         sendMoney: _type == 'SEND_MONEY',
                         onChange: () => _openAsk(change: true),

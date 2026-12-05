@@ -36,7 +36,7 @@ class BackupRuleInput {
   final bool autoPending;
 
   /// The person's chosen Suggest categories (DATABASE ids, in the order chosen; 0.2.2 item 2
-  /// B-BK). Written as `sc` by seed key or name; empty = "Last 10 payments".
+  /// B-BK). Written as `sc` by seed key or name; empty = "Last 7 payments".
   final List<int> chosenCategoryIds;
 }
 

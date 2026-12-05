@@ -54,13 +54,15 @@ HardRuleDecision decideHardRule({
 }
 
 /// The rule kind of a parsed message, or null when that kind never has a rule. Same mapping as the labeler:
-/// the parser never produces Pochi (a name-only message waits as a choice), and Withdrawal and Airtime have
-/// no rule. Kotlin mirror: HardRuleLogic.kindOfSource.
+/// 0.2.3 (PM 01-12-2026, "Pochi = Send Money"): Pochi (parsed since F3 from a name-only message) has its own
+/// rule kind, keyed by the NAME (no phone), so suggestions, Ask first, Auto-record and offers work for it.
+/// Withdrawal and Airtime have no rule. Kotlin mirror: HardRuleLogic.kindOfSource (pinned by the parity table).
 ReceiverType? ruleKindOfSource(SmsSourceType source) => switch (source) {
       SmsSourceType.sendMoney => ReceiverType.sendMoney,
       SmsSourceType.payBill => ReceiverType.payBill,
       SmsSourceType.buyGoods => ReceiverType.buyGoods,
-      SmsSourceType.pochi || SmsSourceType.agentWithdrawal || SmsSourceType.airtime => null,
+      SmsSourceType.pochi => ReceiverType.pochi,
+      SmsSourceType.agentWithdrawal || SmsSourceType.airtime => null,
     };
 
 /// The pause switch from its raw stored value: absent = not paused, a bool = itself, anything else = paused

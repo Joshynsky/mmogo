@@ -1,7 +1,8 @@
 /// §AUTOREAD.LEVELS.GROUPS: the people of the Remembered page's second tab in folded groups by level
 /// (0.2.2 item 2 redesign, mock-remembered-v2 page-all / page-open / page-auto): Suggested, Ask first,
 /// Auto-record, each a card with the level name, its count and Show / Hide. At most ONE group is open:
-/// opening one closes the other (mock page-open). A group with nobody is not drawn. No chips and no search
+/// opening one closes the other (mock page-open). A group with nobody is not drawn. 0.2.3 item 7: a SET airtime
+/// kind is a row of the Auto-record group, after the people, and counts in its number. No chips and no search
 /// on the page (search lives in the Set up sheet). The header's spoken label says the level, the count and
 /// what a tap does ("Show n" / "Hide"), and carries the expanded state.
 library;
@@ -28,8 +29,8 @@ List<LevelPerson> peopleAt(List<LevelPerson> all, RuleLevel l) {
 /// Decision in code (U-PAGE): with nobody on Auto-record that group is not drawn, so Ask first opens
 /// instead (mock page-noauto); with nobody there either, everything stays closed (Suggested is never
 /// opened by itself).
-RuleLevel? initialOpenGroup(List<LevelPerson> all) {
-  if (all.any((x) => x.level == RuleLevel.autoRecord)) return RuleLevel.autoRecord;
+RuleLevel? initialOpenGroup(List<LevelPerson> all, {bool airtimeSet = false}) {
+  if (airtimeSet || all.any((x) => x.level == RuleLevel.autoRecord)) return RuleLevel.autoRecord;
   if (all.any((x) => x.level == RuleLevel.askFirst)) return RuleLevel.askFirst;
   return null;
 }
@@ -44,6 +45,7 @@ class LevelsGroups extends StatelessWidget {
     required this.open,
     required this.onToggle,
     required this.rowBuilder,
+    this.airtimeRows = const [],
   });
 
   final List<LevelPerson> people;
@@ -53,26 +55,32 @@ class LevelsGroups extends StatelessWidget {
   final ValueChanged<RuleLevel> onToggle;
   final Widget Function(LevelPerson person) rowBuilder;
 
+  /// The set airtime kinds' rows (drawn last in the Auto-record group; they count with the people).
+  final List<Widget> airtimeRows;
+
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final children = <Widget>[];
     for (final l in kLevelGroupOrder) {
       final all = peopleAt(people, l);
-      if (all.isEmpty) continue;
+      final extra = l == RuleLevel.autoRecord ? airtimeRows : const <Widget>[];
+      if (all.isEmpty && extra.isEmpty) continue;
       final isOpen = open == l;
       children.add(Container(
         margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Header(level: l, count: all.length, open: isOpen, onTap: () => onToggle(l)),
+          _Header(level: l, count: all.length + extra.length, open: isOpen, onTap: () => onToggle(l)),
           if (isOpen)
             for (final x in all)
               DecoratedBox(
                 decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))),
                 child: rowBuilder(x),
               ),
+          if (isOpen)
+            for (final w in extra) DecoratedBox(decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))), child: w),
         ]),
       ));
     }

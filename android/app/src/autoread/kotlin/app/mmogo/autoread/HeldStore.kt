@@ -86,6 +86,10 @@ class HeldStore(
         return claims.add(id)
     }
 
+    /** True while [id] is claimed (a parse in flight). 0.2.3 F1c N1: the receiver leaves the alert to that parse. */
+    @Synchronized
+    fun isClaimed(id: String): Boolean = claims.contains(id)
+
     @Synchronized
     fun release(id: String) {
         if (!HeldId.isValid(id)) return

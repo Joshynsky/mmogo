@@ -101,8 +101,9 @@ class FulizaUnrecognised extends FulizaMessage {
 class FulizaParser {
   FulizaParser._();
 
-  /// `Ksh 500.00`, `Ksh500.00`, `KSH 1,000.00`.
-  static const String _money = r'Ksh\.?\s?([\d,]+\.\d{2})';
+  /// `Ksh 500.00`, `Ksh500.00`, `KSH 1,000.00`, `KES 500.00` (0.2.3: Kes too;
+  /// the patterns below are case-insensitive).
+  static const String _money = r'(?:Ksh|Kes)\.?\s?([\d,]+\.\d{2})';
 
   static final RegExp _draw = RegExp(
     r'^([A-Z0-9]{10})\s+Confirmed\.\s*Fuliza M-PESA amount is\s+' + _money +

@@ -41,11 +41,13 @@ internal object AlertText {
     const val DETAILS_LINE_PARSE = "Tap Parse to record it."
     const val DETAILS_LINE_OPEN = "Tap to open mmogo."
 
-    private val amountRe = Regex("""Ksh\.?\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val amountRe = Regex("""\b(?:Ksh|Kes)\.?\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
     private val sentRe = Regex("""\bsent to\s+(.+?)(?=\s+\+?[0-9]{7,}|\s+on\s+[0-9]|\.\s|\.$|$)""", RegexOption.IGNORE_CASE)
     private val paidRe = Regex("""\bpaid to\s+(.+?)(?=\.\s|\.$|\s+on\s+[0-9]|$)""", RegexOption.IGNORE_CASE)
-    private val fromRe = Regex("""\breceived\s+Ksh\.?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+from\s+(.+?)(?=\s+\+?[0-9]{7,}|\s+on\s+[0-9]|\.\s|\.$|$)""", RegexOption.IGNORE_CASE)
-    private val airtimeRe = Regex("""\bbought\s+Ksh\.?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+of\s+airtime""", RegexOption.IGNORE_CASE)
+    private val fromRe = Regex("""\breceived\s+(?:Ksh|Kes)\.?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+from\s+(.+?)(?=\s+\+?[0-9]{7,}|\s+on\s+[0-9]|\.\s|\.$|$)""", RegexOption.IGNORE_CASE)
+    // 0.2.3: "Withdraw Ksh500.00 from 123456 - AGENT SHOP" (the agent number is never shown, the name is).
+    private val withdrawRe = Regex("""withdraw\s+(?:Ksh|Kes)\.?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+from\s+(?:[0-9]+\s*-\s*)?(.+?)(?=\s+New\s+M-PESA|\.\s|\.$|$)""", RegexOption.IGNORE_CASE)
+    private val airtimeRe = Regex("""\bbought\s+(?:Ksh|Kes)\.?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+of\s+airtime""", RegexOption.IGNORE_CASE)
 
     /** The Generic alert: the words from strings.xml, passed in so this file stays Android-free. */
     fun generic(title: String, text: String) = Text(title, text, true)
@@ -59,6 +61,7 @@ internal object AlertText {
         val second = if (parseOn) DETAILS_LINE_PARSE else DETAILS_LINE_OPEN
         val title = when {
             airtimeRe.containsMatchIn(body) -> "Bought airtime $amount"
+            withdrawRe.containsMatchIn(body) -> name(withdrawRe.find(body))?.let { "Withdrew $amount from $it" }
             fromRe.containsMatchIn(body) -> name(fromRe.find(body))?.let { "Received $amount from $it" }
             sentRe.containsMatchIn(body) -> name(sentRe.find(body))?.let { "Sent $amount to $it" }
             paidRe.containsMatchIn(body) -> name(paidRe.find(body))?.let { "Paid $amount to $it" }
@@ -80,8 +83,27 @@ internal object AlertText {
 
     private fun name(m: MatchResult?): String? {
         val n = m?.groupValues?.get(1)?.trim()?.replace(Regex("\\s+"), " ") ?: return null
-        if (n.isEmpty()) return null
-        return if (n.length > MAX_NAME) n.substring(0, MAX_NAME).trimEnd() else n
+        // 0.2.3 A4: a Paybill text reads "sent to NAME for account 123456"; the account is never shown, so the
+        // name ends where that clause starts.
+        val named = accountClauseRe.replace(n, "").trim()
+        if (named.isEmpty()) return null
+        return cutAtWord(named, MAX_NAME)
+    }
+
+    private val accountClauseRe = Regex("""\s+(?:for\s+)?(?:account|a/c|acc(?:ount)?\.?)(?:\s.*|$)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * 0.2.3 A4: [s] whole when it fits in [max]; else cut at the last space (a whole-word name, then an ellipsis).
+     * A single word longer than [max] is cut with an ellipsis too; the result is never longer than [max] and
+     * never ends mid-word without the ellipsis showing it was cut.
+     */
+    internal fun cutAtWord(s: String, max: Int): String {
+        if (s.length <= max) return s
+        val room = s.substring(0, max - 1)
+        val space = room.lastIndexOf(' ')
+        // The cut falls inside a word unless the next character is a space.
+        val head = if (s[max - 1] == ' ' ) room.trimEnd() else if (space > 0) room.substring(0, space).trimEnd() else room
+        return head.trimEnd(',', '.', '-', '&') + "…"
     }
 
     // WORDING-DRAFT B (PM 12-11-2026, option A): the line after Parse on airtime the app will add
@@ -91,14 +113,27 @@ internal object AlertText {
 
     /**
      * The text of the notification the Parse tap leaves behind. [queuedCents] is set only for airtime that
-     * the app will add to your list on its own; that item is not part of [waiting]. With nothing else waiting the
-     * line is just the queued sentence; otherwise the count follows it. [waitingLine] is the ordinary
-     * sentence (strings.xml, existing copy), used when no airtime is queued.
+     * the app will add to your list on its own; that item is not part of [waiting], so [waiting] is all OTHER items.
+     * With nothing else waiting the line is just the queued sentence; otherwise the others line follows it.
+     *
+     * 0.2.3 A5: the line is about THIS item first. [waiting] is the count of every waiting item and, when no airtime
+     * is queued, it includes this one; so the ordinary line is "Parsed. Choose a category." and only when more
+     * than this one waits does it add how many OTHERS wait (waiting - 1). One waiting (this item) shows no count.
      */
-    fun parsedText(waiting: Int, queuedCents: Long?, showAmount: Boolean, waitingLine: (Int) -> String): String {
-        if (queuedCents == null) return waitingLine(waiting)
+    fun parsedText(waiting: Int, queuedCents: Long?, showAmount: Boolean): String {
+        if (queuedCents == null) return PARSED_CHOOSE + othersLine(waiting - 1)
         val first = if (showAmount) QUEUED_AMOUNT_SHOWN.format(money(centsToRaw(queuedCents))) else QUEUED_AMOUNT_HIDDEN
-        return if (waiting > 0) "$first $waiting waiting for a category." else first
+        return first + othersLine(waiting)
+    }
+
+    // WORDING-DRAFT A5 (PM signs): this item first, then how many other items wait.
+    const val PARSED_CHOOSE = "Parsed. Choose a category."
+
+    /** " 1 other is waiting." / " 3 others are waiting."; nothing for 0 or fewer. */
+    internal fun othersLine(others: Int): String = when {
+        others <= 0 -> ""
+        others == 1 -> " 1 other is waiting."
+        else -> " $others others are waiting."
     }
 
     /** True when the Parsed notification should offer Categorize now and Later (something waits for a category). */

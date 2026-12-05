@@ -15,9 +15,9 @@ const String kAutoRecordRecipientsTab = 'Recipients';
 // DRAFT (mock text)
 const String kAutoRecordForgetAllLabel = 'Forget all recipients';
 // DRAFT (mock text)
-const String kAutoRecordForgetAllNote = 'The airtime switches are not affected.';
+const String kAutoRecordForgetAllNote = 'Airtime Auto-record is not affected.'; // WORDING-DRAFT (0.2.3 H3; was "The airtime switches are not affected.")
 
-/// Tab 2 label. DRAFT (mock text). [on] is how many of the two switches are on.
+/// Tab 2 label. DRAFT (mock text). [on] is how many of the two airtime kinds are set.
 String autoRecordTabLabel(int on) => 'Recorded automatically · $on';
 
 /// Spoken tab 2 label. DRAFT.

@@ -170,14 +170,14 @@ void main() {
   });
 
   group('the NEW pill', () {
-    testWidgets('shown while the seen version is not 0.2.2', (tester) async {
+    testWidgets('shown while the seen version is not 0.2.3', (tester) async {
       await _pump(tester, seen: '0.1.1');
       await _openUpdates(tester);
       expect(find.byKey(_pill), findsOneWidget);
     });
 
-    testWidgets('not shown once 0.2.2 is stored as seen', (tester) async {
-      await _pump(tester, seen: '0.2.2');
+    testWidgets('not shown once 0.2.3 is stored as seen', (tester) async {
+      await _pump(tester, seen: '0.2.3');
       await _openUpdates(tester);
       expect(find.byKey(_pill), findsNothing);
       expect(find.byKey(_entry), findsOneWidget);
@@ -237,7 +237,11 @@ void main() {
       final rig = await _pump(tester, seen: '0.1.1');
       await _openUpdates(tester);
       await _openPager(tester);
-      // Auto-record is the first row and starts open.
+      // The Settings button now lives on the Airtime row (0.2.3 What's new); open it first.
+      await tester.ensureVisible(find.byKey(const Key('whatsNewItemHead-airtime')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('whatsNewItemHead-airtime')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('whatsNewCalSettings')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('whatsNewCalSettings')));
@@ -247,7 +251,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byKey(_pager), findsOneWidget);
-      expect(find.byKey(const Key('whatsNewItemBody-autorecord')), findsOneWidget);
+      expect(find.byKey(const Key('whatsNewItemBody-airtime')), findsOneWidget);
       expect(rig.written, ['0.1.1']); // opening the pages is what counted as seen, once
       expect(WhatsNewProcess.pillCleared, isTrue);
     }, skip: !kAutoReadCompiled);

@@ -28,4 +28,4 @@ String noteRecorded(String title) => 'Recorded: $title.';
 
 // SIGNED (PM 13-11-2026)
 /// Quiet note after Parse all read [n] messages.
-String noteReadMany(int n) => 'Read $n messages. Choose a category for each, or Later.';
+String noteReadMany(int n) => 'Read $n messages. Choose a category for each, or Not now.';

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../domain/format/money.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/tabular.dart';
-import 'sheet_parts.dart';
 
 /// §ANALYTICS.EDIT_LOCK — 0.2.0 S9 (mock `analytics-sheets.js` S6b, CHANGES item 4): the pieces of the edit
 /// sheet for a row that was read from an M-Pesa message. Amount, date and time, phone / account / agent
@@ -22,51 +21,6 @@ class FulizaPaidInfo {
 
   /// The borrowing's amount in cents (the part paid by Fuliza, capped at the row's amount).
   final int drawCents;
-}
-
-/// A field label followed by a small padlock.
-Widget editLockedLabel(AppPalette p, String text) => Row(
-  children: [
-    Flexible(child: analyticsFieldLabel(p, text)),
-    const SizedBox(width: 4),
-    Icon(Icons.lock_outline_rounded, size: 13, color: p.mutedInk, semanticLabel: 'locked'),
-  ],
-);
-
-/// The read-only value box (same look as an input, no cursor, not focusable). An optional [trailing]
-/// (the Copy button) sits beside it.
-class EditLockedBox extends StatelessWidget {
-  const EditLockedBox({super.key, required this.palette, required this.text, this.trailing});
-
-  final AppPalette palette;
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = palette;
-    final box = Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: analyticsFieldBox(p),
-      child: Semantics(
-        label: '$text, from the M‑Pesa message, cannot be changed',
-        excludeSemantics: true,
-        child: Text(
-          text,
-          style: TextStyle(fontSize: 13, fontFeatures: tabularFigures, color: p.softInk),
-        ),
-      ),
-    );
-    if (trailing == null) return box;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(child: box),
-        trailing!,
-      ],
-    );
-  }
 }
 
 /// The single caption under the locked fields.

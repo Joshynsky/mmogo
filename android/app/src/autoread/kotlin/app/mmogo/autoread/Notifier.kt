@@ -26,10 +26,42 @@ object Notifier {
     const val POPUP_CHANNEL_ID = "mmogo_mpesa_popup"
     const val EXTRA_HELD_ID = "app.mmogo.autoread.HELD_ID"
 
+    /** 0.2.3 F1c: the group of the silenced safety alert (no summary is ever posted for it). */
+    private const val SILENT_GROUP = "app.mmogo.autoread.SILENT"
+
     private const val MAIN_ACTIVITY = "app.mmogo.MainActivity"
 
-    /** Returns false (and does nothing) for an invalid id or when notifications are not allowed. */
-    fun post(context: Context, heldId: String): Boolean {
+    /**
+     * 0.2.3 F1c: the SAFETY alert of a just-stored message: the same Tap Parse alert (same id, same words, same
+     * Parse button) on the quiet channel and silenced, so it neither pops up nor sounds. The arrival's real alert
+     * replaces it under the same id; a case that ends with no alert clears it (see [ArrivalSafety]).
+     */
+    fun postSafety(context: Context, heldId: String): Boolean = post(context, heldId, quiet = true)
+
+    /**
+     * The Tap Parse pop-up; when it may not be posted (Read off, consent or permission gone, notifications off)
+     * whatever alert is up for [heldId] (the safety alert) is cleared instead. True when posted.
+     */
+    fun postOrClear(context: Context, heldId: String): Boolean {
+        val posted = try {
+            post(context, heldId)
+        } catch (_: Throwable) {
+            false
+        }
+        if (!posted) {
+            try {
+                cancel(context, heldId)
+            } catch (_: Throwable) {
+            }
+        }
+        return posted
+    }
+
+    /**
+     * Returns false (and does nothing) for an invalid id or when notifications are not allowed. [quiet] (0.2.3
+     * F1c, the safety alert): the quiet channel, silenced (no pop-up, no sound); otherwise the pop-up channel.
+     */
+    fun post(context: Context, heldId: String, quiet: Boolean = false): Boolean {
         if (!HeldId.isValid(heldId)) return false
         // Never post without current consent (held on this side) and the SMS permission.
         if (!CaptureGuard.mayCapture(context)) return false
@@ -66,21 +98,25 @@ object Notifier {
             context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val channel = if (quiet) CHANNEL_ID else POPUP_CHANNEL_ID
         val builder: Notification.Builder
         if (Build.VERSION.SDK_INT >= 26) {
-            ensurePopupChannel(context, nm)
-            builder = Notification.Builder(context, POPUP_CHANNEL_ID)
+            if (quiet) ensureChannel(context, nm) else ensurePopupChannel(context, nm)
+            builder = Notification.Builder(context, channel)
             builder.setTimeoutAfter(AlertText.timeoutMs(shown.generic, HeldWindow.WINDOW_MS, AutoReadSwitch.alertMinutes(context)))
+            // Silenced: a group child whose group alerts only through its summary (there is none) never sounds or
+            // pops up (what setSilent does on Android 12+). The replacing alert has no group, so it alerts as usual.
+            if (quiet) builder.setGroup(SILENT_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         } else {
             @Suppress("DEPRECATION")
             builder = Notification.Builder(context)
             @Suppress("DEPRECATION")
-            builder.setPriority(Notification.PRIORITY_HIGH)
+            builder.setPriority(if (quiet) Notification.PRIORITY_LOW else Notification.PRIORITY_HIGH)
         }
 
         // The public version (shown on a locked screen) carries the same generic words.
         val publicBuilder: Notification.Builder =
-            if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, POPUP_CHANNEL_ID)
+            if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
             else @Suppress("DEPRECATION") Notification.Builder(context)
         publicBuilder.setSmallIcon(R.mipmap.ic_launcher_monochrome)
             .setContentTitle(genericTitle)

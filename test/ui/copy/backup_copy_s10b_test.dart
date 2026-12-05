@@ -224,8 +224,8 @@ void main() {
         for (final f in _dartFiles('lib'))
           if (f.readAsStringSync().contains('kBackupNotRestorableByOlder')) _p(f),
       ]..sort();
-      // 0.2.0: the What's new Backups item is back (via the V4 constant); still no Privacy page.
-      expect(users, ['lib/ui/copy/data_copy.dart', 'lib/ui/copy/whats_new_pager_copy.dart', 'lib/ui/screens/backup/backup_section.dart', 'lib/ui/whats_new/whats_new_items.dart']);
+      // 0.2.3: the What's new page no longer uses it (0.2.3 lists only 0.2.3 items); still no Privacy page.
+      expect(users, ['lib/ui/copy/data_copy.dart', 'lib/ui/screens/backup/backup_section.dart']);
     });
   });
 

@@ -41,18 +41,26 @@ object ParseNotifier {
     fun parseAction(context: Context, heldId: String): Notification.Action =
         action(context, R.string.autoread_action_parse, receiverIntent(context, heldId, ACTION_PARSE))
 
-    /** Replaces the notification with "Parsed. N waiting for a category", Categorize now and Later; it removes itself after about 6 s. */
-    fun postParsed(context: Context, heldId: String, waiting: Int, queuedCents: Long? = null): Boolean {
+    /**
+     * Replaces the notification with "Parsed. N waiting for a category", Categorize now and Later. 0.2.3 F1: it stays
+     * in the shade until handled, dismissed or the user's alert time ([ParsePolicy.shadeTimeoutMs]; no 6 s
+     * self-removal). [arrival] (a parse started on arrival, nobody is watching): the pop-up channel, so it pops up;
+     * after a Parse tap it stays on the quiet channel.
+     */
+    fun postParsed(context: Context, heldId: String, waiting: Int, queuedCents: Long? = null, arrival: Boolean = false): Boolean {
         val nm = manager(context, heldId) ?: return false
         // Airtime that the app adds on its own at the next open is not "waiting for a category": it gets
         // its own queued sentence (amount only in Show details mode, never on a locked phone) and the count
         // only covers the rest. With nothing else waiting there are no buttons.
         val locked = (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
         val showAmount = AutoReadSwitch.alertDetails(context) && !locked
-        val text = AlertText.parsedText(waiting, queuedCents, showAmount) { context.getString(R.string.autoread_parsed_text, it) }
-        val b = builder(context, nm, text)
+        val text = AlertText.parsedText(waiting, queuedCents, showAmount)
+        val b = builder(context, nm, text, popup = arrival)
+        // Details only when the queued airtime amount is shown; else the Generic alert time.
+        if (Build.VERSION.SDK_INT >= 26) {
+            b.setTimeoutAfter(ParsePolicy.shadeTimeoutMs(queuedCents != null && showAmount, AutoReadSwitch.alertMinutes(context)))
+        }
         if (!AlertText.parsedHasButtons(waiting, queuedCents)) {
-            if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(ParsePolicy.SELF_DISMISS_MS)
             b.setContentIntent(openApp(context, heldId, null))
             nm.notify(NotifierPure.notificationId(heldId), b.build())
             return true
@@ -61,7 +69,26 @@ object ParseNotifier {
         // told apart by its action so the two PendingIntents do not replace each other.
         b.addAction(action(context, R.string.autoread_action_categorize, openApp(context, heldId, ACTION_CATEGORIZE)))
         b.addAction(action(context, R.string.autoread_action_later, receiverIntent(context, heldId, ACTION_LATER)))
-        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(ParsePolicy.SELF_DISMISS_MS)
+        b.setContentIntent(openApp(context, heldId, null))
+        nm.notify(NotifierPure.notificationId(heldId), b.build())
+        return true
+    }
+
+    /**
+     * 0.2.3 F1b: after a Parse tap, an item of a Suggested person with history: "Parsed. Choose a category." with
+     * [Top category] | Change category | Later (PM 01-12-2026). The category name is on the button in both alert
+     * modes (PM Q5); the locked screen shows only the public, generic version. The category button needs an unlocked
+     * phone (like Yes). Quiet channel (the user just tapped); it stays in the shade (Generic alert time). False when
+     * no alert could be built (no name for the category): the caller then posts the plain Parsed line.
+     */
+    fun postSuggested(context: Context, heldId: String, categoryId: Long): Boolean {
+        val nm = manager(context, heldId) ?: return false
+        val label = PickLogic.buttonLabel(AskFirstPrefs.categoryName(context, categoryId)) ?: return false
+        val b = builder(context, nm, PickLogic.TEXT_SUGGEST)
+        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(ParsePolicy.shadeTimeoutMs(false, AutoReadSwitch.alertMinutes(context)))
+        b.addAction(textAction(label, pickIntent(context, heldId, categoryId), authRequired = true))
+        b.addAction(textAction(AskAlert.LABEL_CHANGE, openApp(context, heldId, AskAlert.ACTION_CHANGE)))
+        b.addAction(action(context, R.string.autoread_action_later, receiverIntent(context, heldId, ACTION_LATER)))
         b.setContentIntent(openApp(context, heldId, null))
         nm.notify(NotifierPure.notificationId(heldId), b.build())
         return true
@@ -133,6 +160,26 @@ object ParseNotifier {
         return PendingIntent.getBroadcast(
             context, NotifierPure.notificationId(heldId), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+
+    /** 0.2.3 F1b: the category button. Explicit, immutable, unique per id (its own data URI); extras: the held id and the category id (a number). */
+    internal fun pickIntent(context: Context, heldId: String, categoryId: Long): PendingIntent {
+        val i = Intent(context, ParseActionReceiver::class.java).apply {
+            this.action = PickLogic.ACTION_PICK
+            data = Uri.parse("$URI_SCHEME://${PickLogic.ACTION_PICK}/$heldId")
+            putExtra(Notifier.EXTRA_HELD_ID, heldId)
+            putExtra(PickLogic.EXTRA_CATEGORY_ID, categoryId)
+        }
+        return PendingIntent.getBroadcast(
+            context, NotifierPure.notificationId(heldId), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun textAction(text: String, pi: PendingIntent, authRequired: Boolean = false): Notification.Action {
+        val a = Notification.Action.Builder(0, text, pi)
+        if (authRequired && Build.VERSION.SDK_INT >= 31) a.setAuthenticationRequired(true)
+        return a.build()
     }
 
     /**

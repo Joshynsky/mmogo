@@ -459,7 +459,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ? null
                           : SettingsRowTarget(
                               id: 'auto.people',
-                              alsoFor: const {'auto.airtime'}, // the airtime switches are on the People page
+                              alsoFor: const {'auto.airtime'}, // airtime Auto-record is set from the People page (Set up, then A)
                               child: HighlightPulse(
                                 active: _highlight == kSettingsTargetRemembered,
                                 child: RememberedHookRow(key: const Key('settingsRemembered'), palette: palette, hook: widget.rememberedHook!),

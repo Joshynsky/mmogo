@@ -11,6 +11,7 @@ import 'package:mmogo/autoread/history/history_summary_writer.dart';
 import 'package:mmogo/autoread/rules/prefs_rule_engine.dart';
 import 'package:mmogo/autoread/rules/prefs_rule_store.dart';
 import 'package:mmogo/autoread/rules/prefs_undone_codes.dart';
+import 'package:mmogo/autoread/rules/receiver_key.dart' show isPochiPerson;
 import 'package:mmogo/autoread/rules/rule_model.dart';
 import 'package:mmogo/data/db/ledger_hooks.dart';
 import 'package:mmogo/data/db/transaction_dao.dart';
@@ -72,6 +73,41 @@ void main() {
     expect(offers.single.categoryId, cats[0]);
     expect(offers.single.run, 3);
     expect((await summary())!['SM.0712345678'], [cats[0]]);
+  });
+
+  test('0.2.3 (Pochi = Send Money): three Pochi records of a never-remembered NAME make an offer under the name', () async {
+    final pochiCats = await categoriesOf(db, 'POCHI_LA_BIASHARA');
+    final byName = LedgerRuleEvents(
+      engine: engine,
+      store: store,
+      undone: undone,
+      summary: HistorySummaryWriter(rows: () async => readHistoryRows(db)),
+      database: () async => db,
+      detailsOn: () async => details,
+      pochiRemembered: (n) => isPochiPerson(n), // the wiring's provider; the memory is empty here
+    );
+    for (var i = 1; i <= 3; i++) {
+      final id = await TransactionDao.insert(
+          db,
+          NewTransactionInput(
+            displayCode: 'POC00000$i',
+            sourceType: 'POCHI_LA_BIASHARA',
+            amountCents: 5000,
+            transactionCostCents: 0,
+            counterpartyLabel: 'Sample  Vendor',
+            counterpartyPhone: null,
+            paybillAccountNumber: null,
+            classificationId: pochiCats[0],
+            rawParseSource: 'SMS_PARSE',
+            transactionOccurredAt: DateTime(2026, 11, 30, 10 + i).millisecondsSinceEpoch,
+          ));
+      await byName.inserted(id);
+    }
+    final offers = await engine.pendingOffers();
+    expect(offers, hasLength(1));
+    expect(offers.single.type, ReceiverType.pochi);
+    expect(offers.single.key, 'SAMPLE VENDOR');
+    expect(offers.single.categoryId, pochiCats[0]);
   });
 
   test('the real hooks carry the events: DAO insert, edit, delete and restore reach the listener', () async {

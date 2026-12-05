@@ -5,6 +5,13 @@
 ///
 /// Reads the newest rows of the person's type and compares the key in Dart. Any failure or timeout answers
 /// null (unavailable); it never throws and never writes. No text is logged or put in an error.
+///
+/// 0.2.3 H1 (the shared line): this reader's own SQLite copy must never overlap the app's own handle in the same process
+/// (closing a file through a second SQLite copy can drop the first copy's locks). Two ways, both explicit:
+///  - [guard] (the headless Parse): asks Kotlin's gate first; the file is read only while the gate holds it alone, and
+///    released after the handle is closed. Refused (an app is alive, or another job holds it) = null, so the
+///    preferences summary answers instead;
+///  - [sharedDb] (inside the app): the query runs on the app's OWN open handle, nothing is opened or closed here.
 library;
 
 import 'dart:async';
@@ -16,6 +23,7 @@ import '../rules/rule_model.dart';
 import 'history_reader.dart';
 import 'history_summary_codec.dart';
 import 'history_summary_writer.dart' show kHistoryRowsSql;
+import '../line/history_guard.dart';
 
 /// The hard cap on one lookup (open, query, close).
 const Duration kFfiHistoryCap = Duration(milliseconds: 1500);
@@ -48,8 +56,16 @@ class FfiHistoryReader implements HistoryReader {
     DatabaseFactory? factory,
     this.cap = kFfiHistoryCap,
     this.scanLimit = kFfiScanLimit,
+    this.guard,
+    this.sharedDb,
   })  : _dbPath = dbPath ?? defaultMmogoDbPath,
         _factory = factory;
+
+  /// 0.2.3 H1: the headless Parse's gate (null = none, as in the tests and before H1).
+  final HistoryLineGuard? guard;
+
+  /// 0.2.3 H1: the app's own open database. Set: used instead of opening the file; never closed here.
+  final Future<Database> Function()? sharedDb;
 
   final Future<String?> Function() _dbPath;
   final DatabaseFactory? _factory;
@@ -68,11 +84,24 @@ class FfiHistoryReader implements HistoryReader {
     var timedOut = false;
     Future<List<int>?> work() async {
       Database? db;
+      var entered = false;
       try {
-        final path = await _dbPath();
-        if (path == null || !File(path).existsSync()) return null;
-        db = await (_factory ?? databaseFactoryFfi)
-            .openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+        final shared = sharedDb;
+        if (shared == null) {
+          final g = guard;
+          if (g != null) {
+            if (!await g.enter()) return null; // the gate said no: the summary answers
+            entered = true;
+          }
+        }
+        if (shared != null) {
+          db = await shared();
+        } else {
+          final path = await _dbPath();
+          if (path == null || !File(path).existsSync()) return null;
+          db = await (_factory ?? databaseFactoryFfi)
+              .openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+        }
         if (timedOut) return null;
         final rows = await db.rawQuery(_sql, [_dbType[type], scanLimit]);
         final wanted = historyPersonId(type, key);
@@ -94,10 +123,20 @@ class FfiHistoryReader implements HistoryReader {
       } catch (_) {
         return null;
       } finally {
-        // A late finish after the cap still closes its own handle.
-        try {
-          await db?.close();
-        } catch (_) {}
+        // A late finish after the cap still closes its own handle (never the app's shared one).
+        var closedOk = true;
+        if (sharedDb == null) {
+          try {
+            await db?.close();
+          } catch (_) {
+            closedOk = false;
+          }
+        }
+        if (entered && closedOk) {
+          try {
+            await guard!.leave();
+          } catch (_) {}
+        }
       }
     }
 

@@ -7,7 +7,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mmogo/autoread/bridge/fake_autoread_bridge.dart';
+import 'package:mmogo/autoread/data/pending_items_store.dart';
+import 'package:mmogo/autoread/model/waiting_item.dart';
 import 'package:mmogo/autoread/service/autoread_service.dart';
+import 'package:mmogo/domain/parsing/parsed_sms_fields.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/parsing/sample_messages.dart';
 import '../../support/pending_store_stand_in.dart';
@@ -55,6 +59,48 @@ void main() {
     expect(bridge.isHeld(_id), isFalse);
     expect(bridge.isClaimed(_id), isFalse);
     expect(service.lastFailure, isNull);
+  });
+
+  // 0.2.3 F3 (bug 2): a name-only send (no phone, no account) is Pochi. Invented
+  // code, name and link; a double space in the name and the balances-link trailer.
+  const pochiFieldShape =
+      'ZZQ1A2B3C4 Confirmed. Ksh100.00 sent to FAKENAME  TESTPERSON on 28/11/26 at 7:55 PM. '
+      'New M-PESA balance is Ksh316.26. Transaction cost, Ksh0.00. Amount you can transact '
+      'within the day is 499,585.00. See all your balances now https://example.invalid/abc12';
+
+  test('F3: a Pochi-style text is parsed into a waiting item (Pochi, name kept), then acked', () async {
+    bridge.hold(_id, pochiFieldShape, _t0);
+    expect(await service.parse(_id), ParseOutcome.parsed);
+    expect(service.lastFailure, isNull);
+    final item = (await store.list()).single;
+    expect(item.id, _id);
+    expect(item.kind, WaitingKind.waitingCategory);
+    expect(item.parsed!.sourceType, SmsSourceType.pochi);
+    expect(item.parsed!.counterpartyLabel, 'FAKENAME TESTPERSON');
+    expect(item.parsed!.counterpartyPhone, isNull);
+    expect(item.parsed!.code, 'ZZQ1A2B3C4');
+    expect(item.parsed!.amountCents, 10000);
+    expect(bridge.isHeld(_id), isFalse);
+  });
+
+  test('F3: the short Pochi sample (no trailer) is parsed too; inspect calls it readable', () async {
+    bridge.hold(_id, kSampleNameOnly, _t0);
+    expect((await service.inspect(_id)).look, HeldLook.readable);
+    expect(await service.parse(_id), ParseOutcome.parsed);
+    expect((await store.list()).single.parsed!.sourceType, SmsSourceType.pochi);
+  });
+
+  test('F3: through the REAL shared-prefs store the Pochi item round-trips', () async {
+    // The real store checks the bridge's generation (the fake bridge starts at 1).
+    SharedPreferences.setMockInitialValues({kPendingGenerationKey: 1});
+    final real = SharedPrefsPendingItemsStore();
+    final svc = AutoReadService(bridge: bridge, store: real, savedCodes: _Saved(), now: () => now);
+    bridge.hold(_id, pochiFieldShape, _t0);
+    expect(await svc.parse(_id), ParseOutcome.parsed);
+    final item = (await real.list()).single;
+    expect(item.kind, WaitingKind.waitingCategory);
+    expect(item.parsed!.sourceType, SmsSourceType.pochi);
+    expect(item.parsed!.counterpartyLabel, 'FAKENAME TESTPERSON');
   });
 
   test('non-M-Pesa text: couldNotRead and the message stays held', () async {

@@ -36,7 +36,7 @@ class PasteCard extends StatelessWidget {
 
   /// 0.1.2 S8c-2: fired once a NAME-ONLY message is parsed (no type yet). The
   /// paste sheet has already closed; the screen fills the type-independent
-  /// fields, looks the name up and opens the ask.
+  /// fields, looks the name up and (0.2.3 F3) fills it as Pochi on a miss.
   final ValueChanged<NameOnlyFields> onNameOnly;
 
   /// D2 — clears the whole form back to manual entry with the Type pills
@@ -150,7 +150,9 @@ class _PasteSheetState extends State<_PasteSheet> {
   }
 
   void _submit() {
-    final result = SmsParser.parse(_controller.text);
+    // 0.2.3 F3: parseForPaste keeps a name-only message as ParseNeedsType so the
+    // screen can apply a remembered answer, else fill it as Pochi (Change stays).
+    final result = SmsParser.parseForPaste(_controller.text);
     switch (result) {
       case ParseSuccess(:final fields):
         Navigator.of(context).pop(fields);
@@ -160,7 +162,8 @@ class _PasteSheetState extends State<_PasteSheet> {
         setState(() => _error = reason);
       case ParseNeedsType(:final fields):
         // S8c-2 (NO4): the paste sheet closes for a name-only message; the
-        // screen then fills the form and opens the ask AFTER this sheet is gone.
+        // screen then fills the form AFTER this sheet is gone (0.2.3 F3: as
+        // Pochi unless a remembered answer says otherwise).
         Navigator.of(context).pop(fields);
     }
   }

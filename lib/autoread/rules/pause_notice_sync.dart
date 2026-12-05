@@ -72,8 +72,10 @@ class PauseNoticeSync {
     required RuleStore store,
     required PauseNoticeBridge bridge,
     required Future<bool> Function() detailsOn,
+    Future<int> Function()? airtimeOn,
     bool Function()? enabled,
-  })  : _pause = pause,
+  })  : _airtimeOn = airtimeOn ?? (() async => 0),
+        _pause = pause,
         _store = store,
         _bridge = bridge,
         _detailsOn = detailsOn,
@@ -83,6 +85,10 @@ class PauseNoticeSync {
   final RuleStore _store;
   final PauseNoticeBridge _bridge;
   final Future<bool> Function() _detailsOn;
+
+  /// How many airtime kinds are on Auto-record (0 to 2). They have no rule row, but Pause all pauses them, so they
+  /// count as "people on Auto-record" here: with only airtime on, Pause must stay on and the notice must show.
+  final Future<int> Function() _airtimeOn;
   final bool Function() _enabled;
 
   StreamSubscription<void>? _rules;
@@ -175,7 +181,7 @@ class PauseNoticeSync {
         final on2 = await _detailsOn();
         if (on1 == on2) {
           detailsOn = on1;
-          autoPeople = rules.where((r) => r.level == RuleLevel.autoRecord).length;
+          autoPeople = rules.where((r) => r.level == RuleLevel.autoRecord).length + await _airtimeOn();
         }
       } catch (_) {
         autoPeople = null;

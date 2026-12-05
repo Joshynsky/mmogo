@@ -25,7 +25,7 @@ class AirtimeRule {
   AirtimeRule._();
 
   static final RegExp _re = RegExp(
-    r'^([A-Z0-9]{10})\s+[Cc]onfirmed\.\s*You bought\s+Ksh([\d,]+\.\d{2})\s+of airtime\s+(?:for\s+\+?\d+\s+)?on\s+'
+    r'^([A-Z0-9]{10})\s+[Cc]onfirmed\.\s*You bought\s+' '$kCurrency' r'([\d,]+\.\d{2})\s+of airtime\s+(?:for\s+\+?\d+\s+)?on\s+'
     '$kDatePattern\\s+at\\s+$kTimePattern',
   );
   // Presence test only (no capture group): was "for <digits>" in the matched part?

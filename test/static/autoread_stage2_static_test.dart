@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mmogo/autoread/background/arrival_gate.dart' show kArrivalArg;
 import 'package:mmogo/autoread/background/parse_entry.dart';
 import 'package:mmogo/autoread/data/pending_items_store.dart';
 import 'package:mmogo/autoread/ui/notifications_autoread_copy.dart' show kActionParse, kCouldNotRead;
@@ -61,7 +62,11 @@ void main() {
       final m = RegExp(r"@pragma\('vm:entry-point'\)\nvoid parseFromNotificationEntry\(List<String> args\) \{\n  if \(kAutoReadCompiled\) parseEntry\(args\);\n\}").firstMatch(main);
       expect(m, isNotNull, reason: 'the entry must be one guarded call, so the standard build tree-shakes the rest');
       expect(RegExp(r'\bparseEntry\(').allMatches(main), hasLength(1), reason: 'nothing else in main.dart may call the background parse');
-      expect(RegExp('entry-point').allMatches(main), hasLength(1));
+      // 0.2.3 H1: a SECOND entry point, the headless writer of the shared line, in the same guarded one-call form.
+      final w = RegExp(r"@pragma\('vm:entry-point'\)\nvoid lineRecordEntry\(List<String> args\) \{\n  if \(kAutoReadCompiled\) lineWriterEntry\(args\);\n\}").firstMatch(main);
+      expect(w, isNotNull, reason: 'the writer entry must be one guarded call too');
+      expect(RegExp(r'\blineWriterEntry\(').allMatches(main), hasLength(1));
+      expect(RegExp('entry-point').allMatches(main), hasLength(2), reason: 'parseFromNotificationEntry and lineRecordEntry, nothing else');
     });
 
     test('the APK checker knows the stage 2 receiver only in the autoread flavor and bans stage 2 strings in the standard libapp', () {
@@ -131,10 +136,11 @@ void main() {
 
     test('the only extra is the hidden held id; the notifier never touches message text', () {
       final n = src['ParseNotifier.kt']!;
-      expect(RegExp(r'putExtra\(').allMatches(n), hasLength(2));
-      for (final m in RegExp(r'putExtra\(([^,]+),').allMatches(n)) {
-        expect(m.group(1), 'Notifier.EXTRA_HELD_ID');
-      }
+      // 0.2.3 F1b: + the category button (pickIntent), whose second extra is the category id (a number, never text).
+      expect(RegExp(r'putExtra\(').allMatches(n), hasLength(4));
+      expect([for (final m in RegExp(r'putExtra\(([^,]+),').allMatches(n)) m.group(1)],
+          ['Notifier.EXTRA_HELD_ID', 'Notifier.EXTRA_HELD_ID', 'PickLogic.EXTRA_CATEGORY_ID', 'Notifier.EXTRA_HELD_ID']);
+      expect(n, contains('putExtra(PickLogic.EXTRA_CATEGORY_ID, categoryId)'));
       expect(n, isNot(contains('.peek(')), reason: 'the notifier must not read the held body');
       for (final f in ['ParseNotifier.kt', 'ParseActionReceiver.kt']) {
         expect(src[f], isNot(contains('.body')), reason: f);
@@ -229,22 +235,43 @@ void main() {
       expect(policy, contains('args["queuedAirtimeCents"]'));
       expect(_read('lib/autoread/background/parse_entry.dart'), contains("'queuedAirtimeCents'"));
       expect(_read('${k}ParseRunner.kt'), contains('ParsePolicy.queuedCentsArg(call.arguments)'));
-      expect(_read('${k}ParseRunner.kt'), contains('ParseNotifier.postParsed(ctx, job.id, waiting, queuedCents)'));
+      // 0.2.3 F1c (Judge N7): the alert mapping moved to ParseResultAlert.kt; the runner passes the values on.
+      expect(_read('${k}ParseResultAlert.kt'), contains('ParseNotifier.postParsed(ctx, id, waiting, queuedCents, arrival = arrival)'));
+      expect(_read('${k}ParseRunner.kt'), contains('queuedCents, dartAskCategoryId, chipIds, job.arrival,'));
       expect(_read('${k}ParseNotifier.kt'), contains('AlertText.parsedText('));
     });
 
-    test('timings: watchdog under the 10 s broadcast limit, self-dismiss about 6 s', () {
+    test('timings: watchdog under the 10 s broadcast limit; arrival 3 s + 4 s (0.2.3 F1c); no 6 s self-dismiss any more (0.2.3 F1)', () {
       expect(int.parse(_const(policy, 'WATCHDOG_MS').replaceAll('L', '').replaceAll('_', '')), lessThan(10000));
       expect(int.parse(_const(policy, 'WATCHDOG_MS').replaceAll('L', '')), 8000);
-      expect(int.parse(_const(policy, 'SELF_DISMISS_MS').replaceAll('L', '')), 6000);
+      expect(int.parse(_const(policy, 'ARRIVAL_WATCHDOG_MS').replaceAll('L', '')), 4000);
+      // 0.2.3 F1c: the self-check pins the whole budget (ArrivalSafetySelfCheck) and runs in run.ps1.
+      expect(_read('tool/kotlin_selfcheck/run.ps1'), contains("'ArrivalSafetySelfCheck.kt'"));
+      expect(_read('tool/kotlin_selfcheck/SelfCheckMain.kt'), contains('ArrivalSafetySelfCheck.runAll('));
+      const k = 'android/app/src/autoread/kotlin/app/mmogo/autoread';
+      for (final f in Directory(k).listSync().whereType<File>()) {
+        expect(f.readAsStringSync(), isNot(contains('SELF_DISMISS_MS')), reason: f.path);
+      }
+      final pn = _read('$k/ParseNotifier.kt');
+      final parsed = pn.substring(pn.indexOf('fun postParsed'), pn.indexOf('fun postCouldNotRead'));
+      expect(parsed, contains('builder(context, nm, text, popup = arrival)'));
+      expect(parsed, contains('ParsePolicy.shadeTimeoutMs('));
+    });
+
+    test('0.2.3 F1: the arrival argument and the suggested outcome are the same on both sides', () {
+      expect(_const(policy, 'ARRIVAL_ARG'), '"$kArrivalArg"');
+      expect(kBackgroundOutcomeCodes, contains(kBgSuggested));
+      expect(policy, contains('SUGGESTED("$kBgSuggested")'));
     });
 
     test('the notification action and could-not-read words equal the Dart copy', () {
       expect(_str('autoread_action_parse'), kActionParse);
       expect(_str('autoread_could_not_read'), kCouldNotRead);
       expect(_str('autoread_action_categorize'), 'Categorize now');
-      expect(_str('autoread_action_later'), 'Later');
-      expect(_str('autoread_parsed_text'), r'Parsed. %1$d waiting for a category.');
+      expect(_str('autoread_action_later'), 'Not now');
+      // 0.2.3 A5: the Parsed line lives in AlertText.kt (pinned by the Kotlin self-check), not in strings.xml.
+      expect(_read('android/app/src/autoread/res/values/strings.xml'), isNot(contains('autoread_parsed_text')));
+      expect(_read('android/app/src/autoread/kotlin/app/mmogo/autoread/AlertText.kt'), contains('"Parsed. Choose a category."'));
       // The wave A wording stays.
       expect(_str('autoread_notification_title'), 'M-Pesa message received');
       expect(_str('autoread_notification_text'), 'An M-Pesa message is waiting. Tap to parse it.');

@@ -42,7 +42,7 @@ String describeReadable(ParsedSmsFields f) {
 String airtimeKindWords(bool other) => (other ? kAirtimeNameOther : kAirtimeNameMyself).toLowerCase();
 
 final RegExp _codePattern = RegExp(r'\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10}\b');
-final RegExp _amountPattern = RegExp(r'Ksh\.?\s?(\d{1,3}(?:,\d{3})*|\d+)(\.\d{1,2})?', caseSensitive: false);
+final RegExp _amountPattern = RegExp(r'\b(?:Ksh|Kes)\.?\s?(\d{1,3}(?:,\d{3})*|\d+)(\.\d{1,2})?', caseSensitive: false);
 final RegExp _balanceWord = RegExp(r'bal(ance)?\b[^.]*$', caseSensitive: false);
 final RegExp _timePattern = RegExp(r'\bat\s+(\d{1,2}):(\d{2})\s*(AM|PM)', caseSensitive: false);
 

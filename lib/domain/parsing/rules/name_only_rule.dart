@@ -3,7 +3,8 @@ import 'parse_helpers.dart';
 
 /// §DOMAIN.PARSING.NAME_ONLY — `sent to <NAME>` with no phone, no account
 /// (0.1.2 S8a, NO1). Tried LAST. The result is "needs type" (a Pochi la
-/// Biashara send looks exactly like this), never a saved row.
+/// Biashara send looks exactly like this); 0.2.3 F3: `SmsParser.parse` turns it
+/// into a Pochi success, the paste screen keeps the raw fields.
 ///
 /// Anchored, whitespace tolerant, name at most [kNameOnlyMaxChars] characters,
 /// NO digits in the name; the fee line is mandatory. A name that contains
@@ -14,7 +15,7 @@ class NameOnlyRule {
   NameOnlyRule._();
 
   static final RegExp _re = RegExp(
-    r'^([A-Z0-9]{10})\s+Confirmed\.\s+Ksh([\d,]+\.\d{2})\s+sent to\s+'
+    r'^([A-Z0-9]{10})\s+Confirmed\.\s+' '$kCurrency' r'([\d,]+\.\d{2})\s+sent to\s+'
     '([A-Za-z](?:(?!\\s+for\\s+account\\s)[^\\d\\r\\n]){0,${kNameOnlyMaxChars - 1}}?)\\s+on\\s+'
     '$kDatePattern\\s+at\\s+$kTimePattern\\b'
     '[\\s\\S]*?$kFeePattern',

@@ -20,6 +20,8 @@ library;
 
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' show Database;
 
 import '../../data/db/app_database.dart';
@@ -27,6 +29,7 @@ import '../ui/settings/settings_search_autoread_rows.dart';
 import '../../data/db/ledger_hooks.dart';
 import '../../data/prefs/app_prefs.dart';
 import '../bridge/pause_notice_bridge.dart';
+import '../logic/airtime_auto.dart' show kAirtimeAutoOtherPrefKey, kAirtimeAutoPrefKey;
 import '../data/all_category_choices.dart';
 import '../data/known_people.dart';
 import '../data/lazy_category_choices.dart';
@@ -43,10 +46,10 @@ import '../history/rule_labeler.dart';
 import '../history/summary_history_reader.dart';
 import '../rules/pause_notice_sync.dart';
 import '../rules/prefs_suggest_settings.dart';
-import '../rules/receiver_key.dart' show isRememberedPochi;
+import '../rules/receiver_key.dart' show isPochiPerson;
 import '../runtime.dart';
 import '../ui/levels/category_chips_picker.dart' show showCategoryChipsPicker;
-import '../ui/levels/hard_rule_ports.dart' show HardRulePausePort, PrefsHardRulePausePort;
+import '../ui/levels/hard_rule_ports.dart' show PrefsHardRulePausePort;
 import '../ui/levels/level_sheet_open.dart' show openOfferCeilingSheet;
 import '../ui/levels/levels_deps.dart';
 import '../ui/levels/restore_rule_messages.dart';
@@ -67,7 +70,8 @@ class RulesWiring {
 
   /// The history for the app's own screens and labelling: the summary the app keeps fresh first (cheap,
   /// no database open per person), then the live database read when there is no summary yet.
-  static final HistoryReader appHistory = FallbackHistoryReader(SummaryHistoryReader(), FfiHistoryReader());
+  static final HistoryReader appHistory =
+      FallbackHistoryReader(SummaryHistoryReader(), FfiHistoryReader(sharedDb: () => database())); // H1: the app's own handle
 
   /// The ledger -> preferences summary (rebuilt on open, record, undo, category change, restore).
   static final HistorySummaryWriter summary =
@@ -97,7 +101,7 @@ class RulesWiring {
   /// The ONE "Pause all Auto-record" port (key `autoread_hard_paused`): every pause control reads it
   /// through [LevelsDeps.instance], so a change in one place shows in all of them. Kept across a
   /// reinstall (the stored value is the truth; this only shares the change signal).
-  static final HardRulePausePort pausePort = PrefsHardRulePausePort();
+  static final PrefsHardRulePausePort pausePort = PrefsHardRulePausePort();
 
   /// The pinned "Auto-record is paused" phone notice, kept in step with [pausePort] and the rules (B-PAUSE).
   /// Set by [install], removed by [uninstall]; main.dart calls `resumed()` on every app resume.
@@ -120,7 +124,7 @@ class RulesWiring {
       summary: summary,
       database: () => database(),
       detailsOn: AppPrefs.readCaptureIdentityPreference,
-      pochiRemembered: (name) => isRememberedPochi(name),
+      pochiRemembered: (name) => isPochiPerson(name),
     );
     LedgerHooks.onInserted = (id) => unawaited(_serial(() => events.inserted(id)));
     LedgerHooks.onEdited = (id) => unawaited(_serial(() => events.edited(id)));
@@ -143,7 +147,7 @@ class RulesWiring {
           database: () => database(),
           store: AutoReadRuntime.ruleStore,
           detailsOn: AppPrefs.readCaptureIdentityPreference,
-          pochiRemembered: (name) => isRememberedPochi(name)),
+          pochiRemembered: (name) => isPochiPerson(name)),
       pickCategories: showCategoryChipsPicker,
     );
     pauseNotice ??= PauseNoticeSync(
@@ -151,8 +155,17 @@ class RulesWiring {
       store: AutoReadRuntime.ruleStore,
       bridge: pauseNoticeBridge(),
       detailsOn: AppPrefs.readCaptureIdentityPreference,
+      airtimeOn: _airtimeKindsOn,
     );
     unawaited(pauseNotice!.start()); // app open: posts again after a reboot or a swipe
+  }
+
+  /// How many airtime kinds are on Auto-record (0 to 2), read fresh. Pause all pauses them, so the pause notice
+  /// counts them with the people. Any read failure throws: the sync pass then keeps things as they are.
+  static Future<int> _airtimeKindsOn() async {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    return (p.getBool(kAirtimeAutoPrefKey) == true ? 1 : 0) + (p.getBool(kAirtimeAutoOtherPrefKey) == true ? 1 : 0);
   }
 
   /// The pause notice's channel to Android; a test swaps it for a fake.

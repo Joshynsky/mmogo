@@ -14,7 +14,8 @@ import 'package:mmogo/autoread/logic/airtime_auto.dart';
 import 'package:mmogo/autoread/logic/waiting_logic.dart';
 import 'package:mmogo/autoread/model/waiting_item.dart';
 import 'package:mmogo/autoread/service/autoread_service.dart';
-import 'package:mmogo/autoread/ui/levels/airtime_switches.dart';
+import 'package:mmogo/autoread/ui/levels/airtime_kinds.dart';
+import 'package:mmogo/autoread/ui/levels/airtime_rule_sheet.dart';
 import 'package:mmogo/autoread/ui/auto_recorded_row.dart';
 import 'package:mmogo/data/backup/backup_setting_keys.dart';
 import 'package:mmogo/data/db/schema.dart';
@@ -116,6 +117,61 @@ void main() {
     expect(repo.airtime.trail.single.rowId, rows.single['id']);
     expect(saved, 1);
     expect(bridge.isHeld(heldIdFor(1)), isFalse);
+  });
+
+  test('0.2.3 item 7 (PM Q1): Pause all Auto-record also pauses airtime: not recorded, still visible, switch kept; resume records it', () async {
+    var paused = true;
+    final store2 = InMemoryPendingStore();
+    final repo2 = RealWaitingRepository(
+      bridge: bridge,
+      store: store2,
+      service: AutoReadService(
+          bridge: bridge, store: store2, savedCodes: TransactionCodeLookup(() async => db), now: () => _t0),
+      database: () async => db,
+      now: () => _t0,
+      captureIdentity: () async => true,
+      timer: (after, fire) => Timer(const Duration(days: 365), () {}),
+      readAirtimeAuto: () async => true,
+      writeAirtimeAuto: (_) async {},
+      readPaused: () async => paused,
+      trailStore: AirtimeTrailStore(prefs: FakeTrailPrefs(), now: () => _t0),
+    );
+    addTearDown(repo2.dispose);
+    bridge.hold(heldIdFor(1), kSampleAirtime, _t0.subtract(const Duration(minutes: 5)));
+    await repo2.ingest();
+    expect(await repo2.parse(heldIdFor(1)), ParseOutcome.parsed);
+    var items = await repo2.watch().first;
+    expect(repo2.airtime.on, isTrue); // the switch itself is untouched by the pause
+    expect(items.single.kind, WaitingKind.waitingCategory); // visible in To categorize, as with the switch off
+    expect(await live(), isEmpty); // nothing recorded while paused
+    paused = false; // resume: the next ingest records what waited
+    await repo2.ingest();
+    items = await repo2.watch().first;
+    expect(items, isEmpty);
+    expect((await live()).single['source_type'], 'AIRTIME');
+  });
+
+  test('a pause that cannot be read counts as paused (nothing recorded)', () async {
+    final store2 = InMemoryPendingStore();
+    final repo2 = RealWaitingRepository(
+      bridge: bridge,
+      store: store2,
+      service: AutoReadService(
+          bridge: bridge, store: store2, savedCodes: TransactionCodeLookup(() async => db), now: () => _t0),
+      database: () async => db,
+      now: () => _t0,
+      captureIdentity: () async => true,
+      timer: (after, fire) => Timer(const Duration(days: 365), () {}),
+      readAirtimeAuto: () async => true,
+      writeAirtimeAuto: (_) async {},
+      readPaused: () async => throw StateError('prefs'),
+      trailStore: AirtimeTrailStore(prefs: FakeTrailPrefs(), now: () => _t0),
+    );
+    addTearDown(repo2.dispose);
+    bridge.hold(heldIdFor(1), kSampleAirtime, _t0.subtract(const Duration(minutes: 5)));
+    await repo2.ingest();
+    await repo2.parse(heldIdFor(1));
+    expect(await live(), isEmpty);
   });
 
   test('ON records Airtime ONLY: a Send Money message still waits for its category', () async {
@@ -235,7 +291,7 @@ void main() {
           child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child))),
         );
 
-    testWidgets('Settings tab switch: a tap flips the preference through the controller', (t) async {
+    testWidgets('airtime rule sheet (0.2.3 item 7): Auto-record then Save flips the preference through the controller', (t) async {
       t.view.physicalSize = const Size(390, 800);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -250,13 +306,14 @@ void main() {
       );
       await t.pumpWidget(AppPaletteScope(
         controller: AppPaletteController('ocean', 'light'),
-        child: MaterialApp(home: Scaffold(body: AirtimeSwitches(controller: c))),
+        child: MaterialApp(home: Scaffold(body: AirtimeRuleSheet(controller: c, kind: AirtimeKind.myself))),
       ));
-      await t.tap(find.byKey(const Key('autoRecordMyself')));
+      await t.tap(find.text('Auto-record').first);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('airtimeSheetSave')));
       await t.pumpAndSettle();
       expect(writes, [true]);
       expect(c.on, isTrue);
-      expect(find.textContaining('can be undone'), findsNothing); // the rules text lives in the "?" sheet
     });
 
     testWidgets('trail row: Undo fires; an undone row has no Undo and says where it went', (t) async {

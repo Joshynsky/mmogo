@@ -444,34 +444,36 @@ void main() {
   });
 
   group('p-paybill and p-buygoods', () {
-    testWidgets('Paybill: Auto-record greyed, disabled, the Paybill line; a tap does nothing; Save = Ask first', (t) async {
+    // 0.2.3 item 7 (PM 01-12-2026): Paybill follows Send Money / Buy Goods. The three tests that pinned "Paybill is
+    // Ask first at most" were rewritten on purpose: Auto-record is allowed for a Paybill (business + exact account).
+    testWidgets('Paybill (0.2.3 item 7): Auto-record is enabled, no Paybill line; choosing it asks to confirm and saves Auto-record', (t) async {
       final s = _Saver();
       await _open(t, kplc, s);
-      expect(find.text(kHardPaybillAlwaysAsks), findsOneWidget);
+      expect(find.text(kHardPaybillAlwaysAsks), findsNothing);
       final sem = t.ensureSemantics();
-      final n = _node(t, RuleLevel.autoRecord);
-      expect(n.flagsCollection.isEnabled.name, 'isFalse');
-      expect(n.flagsCollection.isChecked, CheckedState.isFalse);
-      expect(n.label, contains(kHardPaybillAlwaysAsks)); // the reason is spoken, not colour only
+      expect(_node(t, RuleLevel.autoRecord).flagsCollection.isEnabled.name, 'isTrue');
       sem.dispose();
       await _tap(t, _opt(RuleLevel.autoRecord));
-      expect(find.byKey(const Key('ceilingInput')), findsNothing);
+      expect(find.byKey(const Key('ceilingInput')), findsOneWidget);
       await _save(t);
-      expect(find.byKey(const Key('hardConfirmTitle')), findsNothing);
-      expect(s.calls.single.level, RuleLevel.askFirst);
+      expect(find.byKey(const Key('hardConfirmTitle')), findsOneWidget); // a NEW Auto-record asks first, as for the others
+      // 0.2.3 H3: a PAYBILL gets its own words (business + "for this account"), never the generic "Auto-record {name}?".
+      expect((t.widget<Text>(find.byKey(const Key('hardConfirmTitle')))).data, hardConfirmTitlePaybill(paybillBusinessOf(kplc.name)));
+      expect((t.widget<Text>(find.byKey(const Key('hardConfirmBody')))).data,
+          contains('Other accounts at ${paybillBusinessOf(kplc.name)} are not affected.'));
+      await t.tap(find.byKey(const Key('hardConfirmOk')));
+      await t.pumpAndSettle();
+      expect(s.calls.single.level, RuleLevel.autoRecord);
       expect(s.calls.single.cat, 3);
-      expect(s.calls.single.ceiling, isNull);
     });
 
-    testWidgets('a Paybill stored at Auto-record (never written by the store) opens on Ask first', (t) async {
+    testWidgets('a Paybill stored at Auto-record opens on Auto-record', (t) async {
       final s = _Saver();
-      const bad = LevelPerson(type: ReceiverType.payBill, key: '888000', name: 'KPLC Prepaid', level: RuleLevel.autoRecord, categoryId: 3);
-      await _open(t, bad, s);
+      const stored = LevelPerson(type: ReceiverType.payBill, key: '888000', name: 'KPLC Prepaid', level: RuleLevel.autoRecord, categoryId: 3);
+      await _open(t, stored, s);
       final sem = t.ensureSemantics();
-      expect(_node(t, RuleLevel.askFirst).flagsCollection.isChecked, CheckedState.isTrue);
+      expect(_node(t, RuleLevel.autoRecord).flagsCollection.isChecked, CheckedState.isTrue);
       sem.dispose();
-      await _save(t);
-      expect(s.calls.single.level, RuleLevel.askFirst);
     });
 
     testWidgets('Buy Goods: Auto-record allowed, no Paybill line', (t) async {
@@ -482,15 +484,16 @@ void main() {
       sem.dispose();
     });
 
-    test('only Paybill is refused among rule types; the store refuses Paybill Auto-record if the UI were bypassed', () async {
+    test('every rule type may hold Auto-record (0.2.3 item 7); the store accepts a Paybill Auto-record keyed on business#account', () async {
       for (final type in ReceiverType.values) {
-        expect(autoRecordWhyNot(type), type == ReceiverType.payBill ? kHardPaybillAlwaysAsks : isNull, reason: type.name);
+        expect(autoRecordWhyNot(type), isNull, reason: type.name);
       }
       final store = FakeRuleStore();
-      final ok = await store.setLevel(ReceiverType.payBill, '888000',
+      final ok = await store.setLevel(ReceiverType.payBill, 'KPLC PREPAID#888000',
           name: 'KPLC Prepaid', level: RuleLevel.autoRecord, categoryId: 3, at: DateTime.utc(2026, 11, 25));
-      expect(ok, isFalse);
-      expect(await store.get(ReceiverType.payBill, '888000'), isNull);
+      expect(ok, isTrue);
+      expect((await store.get(ReceiverType.payBill, 'KPLC PREPAID#888000'))!.level, RuleLevel.autoRecord);
+      expect(await store.get(ReceiverType.payBill, 'KPLC PREPAID#999999'), isNull); // another account: no rule
     });
   });
 

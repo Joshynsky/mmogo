@@ -28,6 +28,8 @@ object FeatureHooks {
             }
             bridge.onMethodCall(call, result)
         }
+        // 0.2.3 H1: the app's end of the shared line (its database open / close tell the gate; the hand-off arrives here).
+        app.mmogo.autoread.SharedLine.attachApp(activity.applicationContext, engine)
         // B-PAUSE: the notice's own channel (show / cancel; Dart side lib/autoread/bridge/pause_notice_bridge.dart).
         MethodChannel(engine.dartExecutor.binaryMessenger, PauseNotice.CHANNEL)
             .setMethodCallHandler(PauseNotice.Handler(activity.applicationContext))

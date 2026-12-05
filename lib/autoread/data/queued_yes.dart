@@ -15,6 +15,10 @@
 ///    waiting. While [autoRecordLive] is false every automatic mark is dropped unrecorded.
 ///  - 0.2.2 item 2 (B-2): every mark the importer finishes, Yes or automatic, recorded or dropped, ends in
 ///    [QueuedYesImporter.cancelAlert] of that item's phone alert, so no "Queued" alert stays in the shade.
+///  - 0.2.3 F1b: a CATEGORY tapped on the suggestion alert ("pick:CATEGORY:MS" under the same key) is imported the
+///    same way, with its own re-check of the item ([pickQueuedPicks], queued_pick.dart).
+///  - 0.2.3 (Judge N2): all three steps record through the one shared loop [recordPicks] and share one undone-code
+///    set per run ([UndoneCodesOnce]), both in queued_record.dart.
 /// Lives under `lib/autoread/` so the standard build drops it. No message text is read or stored here.
 library;
 
@@ -29,6 +33,8 @@ import '../rules/hard_rule_decision.dart' show autoRecordLive;
 import '../rules/rule_codec.dart' show decodeRule, kRuleKeyPrefix;
 import '../rules/rule_model.dart';
 import '../rules/undone_codes.dart';
+import 'queued_pick.dart';
+import 'queued_record.dart';
 
 /// One mark per waiting item: prefix plus the 32-hex id; value = tap time in ms (an int). Written ONLY by Kotlin
 /// (AskStore.YES_PREFIX has "flutter." in front). Not in the backup key table.
@@ -216,8 +222,13 @@ class QueuedYesRecorded {
     required this.amountCents,
     required this.categoryId,
     this.automatic = false,
+    this.pick = false,
   });
   final String itemId;
+
+  /// 0.2.3 W1: recorded from a CATEGORY tapped on the suggestion alert (F1b, queued_pick.dart), not from a Yes.
+  /// Only the notice wording differs (queuedPickToast); Undo is the same.
+  final bool pick;
 
   /// 0.2.2: recorded by Auto-record (no tap; the row is marked recorded_automatically), not by a Yes.
   final bool automatic;
@@ -239,6 +250,7 @@ class QueuedYesImporter {
     this.autoRecheck,
     this.markAutomatic,
     this.cancelAlert,
+    this.pickMarks,
     bool? live,
   })  : _now = now ?? DateTime.now,
         _live = live ?? autoRecordLive;
@@ -272,6 +284,9 @@ class QueuedYesImporter {
   /// [autoRecordLive]; false = every automatic mark is dropped, nothing is recorded from one.
   final bool _live;
 
+  /// 0.2.3 F1b: the category picks tapped on the suggestion alert (null = none are read).
+  final PickMarks? pickMarks;
+
   /// Never throws: one failed cancel does not stop the others (the alert is cosmetic; the entry is settled).
   Future<void> _cancelAlerts(Iterable<String> ids) async {
     final c = cancelAlert;
@@ -285,40 +300,27 @@ class QueuedYesImporter {
 
   /// Records every queued Yes that is still valid. Never throws. A save that fails keeps its mark (tried
   /// again at the next ingest, until the mark expires); everything else is removed.
+  /// One clock reading and one undone-code set (built only when some step has marks) serve all three steps.
   Future<List<QueuedYesRecorded>> run(List<WaitingItem> items) async {
     final done = <QueuedYesRecorded>[];
-    await _runYes(items, done);
-    await _runAuto(items, done);
+    final undoneCodes = UndoneCodesOnce(items, undone, _now());
+    await _runYes(items, undoneCodes, done);
+    await _runAuto(items, undoneCodes, done);
+    await _runPicks(items, undoneCodes, done);
     return done;
   }
 
-  Future<void> _runYes(List<WaitingItem> items, List<QueuedYesRecorded> done) async {
+  Future<void> _runYes(List<WaitingItem> items, UndoneCodesOnce undoneCodes, List<QueuedYesRecorded> done) async {
     try {
       final all = await marks.read();
       if (all.isEmpty) return;
-      final now = _now();
-      final undoneCodes = <String>{
-        for (final i in items)
-          if (i.parsed != null && await undone.contains(i.parsed!.code, now: now)) i.parsed!.code,
-      };
-      final plan = pickQueuedYes(items: items, marks: all, undoneCodes: undoneCodes, now: now);
-      final finished = <String>[...plan.drop];
-      for (final p in plan.picks) {
-        try {
-          if (!await categoryActive(p.categoryId)) {
-            finished.add(p.item.id); // the category is gone: the item stays in To do for a human choice
-            continue;
-          }
-          final row = await record(p.item.id, p.categoryId);
-          finished.add(p.item.id);
-          if (row != null) {
-            done.add(QueuedYesRecorded(
-                itemId: p.item.id, rowId: row, amountCents: p.item.parsed!.amountCents, categoryId: p.categoryId));
-          }
-        } catch (_) {
-          // Keep the mark; the item is still there.
-        }
-      }
+      final plan = pickQueuedYes(items: items, marks: all, undoneCodes: await undoneCodes.get(), now: undoneCodes.now);
+      final finished = await recordPicks(
+        plan: plan,
+        allowed: (p) => categoryActive(p.categoryId), // the category is gone: the item stays in To do
+        record: record,
+        done: done,
+      );
       await marks.remove(finished);
       await _cancelAlerts(finished);
     } catch (_) {}
@@ -326,7 +328,7 @@ class QueuedYesImporter {
 
   /// The automatic marks: dropped unrecorded unless live, picked, re-checked, the category active and the save
   /// writes a row. A save that throws keeps its mark (the re-check runs again next time).
-  Future<void> _runAuto(List<WaitingItem> items, List<QueuedYesRecorded> done) async {
+  Future<void> _runAuto(List<WaitingItem> items, UndoneCodesOnce undoneCodes, List<QueuedYesRecorded> done) async {
     final am = autoMarks;
     if (am == null) return;
     try {
@@ -338,33 +340,36 @@ class QueuedYesImporter {
         await _cancelAlerts(all.keys);
         return;
       }
-      final now = _now();
-      final undoneCodes = <String>{
-        for (final i in items)
-          if (i.parsed != null && await undone.contains(i.parsed!.code, now: now)) i.parsed!.code,
-      };
-      final plan = pickAutoMarks(items: items, marks: all, undoneCodes: undoneCodes, now: now);
-      final finished = <String>[...plan.drop];
-      for (final p in plan.picks) {
-        try {
-          if (!await recheck(p.item) || !await categoryActive(p.categoryId)) {
-            finished.add(p.item.id); // stays waiting as Ask first; no row
-            continue;
-          }
-          final row = await record(p.item.id, p.categoryId);
-          finished.add(p.item.id);
-          if (row != null) {
-            try {
-              await markAutomatic?.call(row);
-            } catch (_) {}
-            done.add(QueuedYesRecorded(
-                itemId: p.item.id, rowId: row, amountCents: p.item.parsed!.amountCents, categoryId: p.categoryId, automatic: true));
-          }
-        } catch (_) {
-          // Keep the mark; the item is still there.
-        }
-      }
+      final plan = pickAutoMarks(items: items, marks: all, undoneCodes: await undoneCodes.get(), now: undoneCodes.now);
+      final finished = await recordPicks(
+        plan: plan,
+        allowed: (p) async => await recheck(p.item) && await categoryActive(p.categoryId), // else stays Ask first
+        record: record,
+        done: done,
+        automatic: true,
+        afterRow: markAutomatic,
+      );
       await am.remove(finished);
+      await _cancelAlerts(finished);
+    } catch (_) {}
+  }
+
+  /// 0.2.3 F1b: the category picks (queued_pick.dart): same loop, then their alerts are cleared like the others.
+  Future<void> _runPicks(List<WaitingItem> items, UndoneCodesOnce undoneCodes, List<QueuedYesRecorded> done) async {
+    final pm = pickMarks;
+    if (pm == null) return;
+    try {
+      final all = await pm.read();
+      if (all.isEmpty) return;
+      final plan = pickQueuedPicks(items: items, marks: all, undoneCodes: await undoneCodes.get(), now: undoneCodes.now);
+      final finished = await recordPicks(
+        plan: plan,
+        allowed: (p) => categoryActive(p.categoryId), // the category is gone: the item stays in To do
+        record: record,
+        done: done,
+        pick: true,
+      );
+      await pm.remove(finished);
       await _cancelAlerts(finished);
     } catch (_) {}
   }
@@ -389,8 +394,8 @@ class CategoryNameCache {
   }
 }
 
-/// True when some stored rule is above Suggested (Ask first, or a stored Auto-record shown as Ask first). Only
-/// then does the alert need category names, so the database is not opened for them otherwise. Never throws.
+/// True when some stored rule is above Suggested (Ask first, or a stored Auto-record shown as Ask first). (Until
+/// 0.2.3 it gated the category names; F1b writes them always.) Never throws.
 /// While "Record receiver details" is OFF the rules are hidden (B-HIDE) and none asks: false (I2).
 Future<bool> anyAskFirstRuleStored({Future<SharedPreferences> Function()? prefs}) async {
   try {

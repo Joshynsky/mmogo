@@ -21,6 +21,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -35,16 +36,22 @@ import '../history/fallback_history_reader.dart';
 import '../history/ffi_history_reader.dart';
 import '../history/history_reader.dart';
 import '../history/rule_labeler.dart';
+import '../history/suggested_chips.dart';
 import '../history/summary_history_reader.dart';
+import '../line/history_guard.dart';
+import '../data/queued_yes.dart' show kCategoryNamesKey;
 import '../logic/airtime_auto.dart';
 import '../model/rule_hint.dart';
-import '../model/waiting_item.dart' show WaitingKind, isValidHeldId;
+import '../model/waiting_item.dart' show WaitingItem, WaitingKind, isValidHeldId;
+import '../rules/hard_rule_decision.dart' show hardPausedFromRaw, ruleKindOfSource;
+import '../rules/prefs_hard_rule_pause.dart' show kHardPausedPrefsKey;
 import '../rules/rule_model.dart' show RuleLevel;
 import '../rules/prefs_rule_store.dart' show PrefsRuleStore;
 import '../rules/prefs_undone_codes.dart' show PrefsUndoneCodes;
 import '../rules/rule_store.dart';
 import '../rules/undone_codes.dart';
 import '../service/autoread_service.dart';
+import 'arrival_gate.dart';
 import 'labelling_pending_store.dart';
 
 /// The headless channel. Kotlin mirror: ParsePolicy.BG_CHANNEL (a test pins them).
@@ -60,6 +67,11 @@ const String kBgFull = 'full';
 const String kBgStale = 'stale';
 const String kBgError = 'error';
 
+/// 0.2.3 F1: an arrival peek found a person who is NOT parsed on arrival (Suggested, new, unreadable, airtime,
+/// withdrawal, details off; 0.2.3: a Pochi name follows its own rule). Nothing was stored or acked; Kotlin posts
+/// the "Tap Parse" pop-up.
+const String kBgSuggested = 'suggested';
+
 /// Every code this side can send ('watchdog' is Kotlin's own).
 const List<String> kBackgroundOutcomeCodes = [
   kBgParsed,
@@ -70,11 +82,12 @@ const List<String> kBackgroundOutcomeCodes = [
   kBgFull,
   kBgStale,
   kBgError,
+  kBgSuggested,
 ];
 
 /// What a background parse ended as: a code and how many parsed items are now waiting (a number).
 class BackgroundResult {
-  const BackgroundResult(this.code, this.waiting, {this.queuedAirtimeCents, this.askCategoryId});
+  const BackgroundResult(this.code, this.waiting, {this.queuedAirtimeCents, this.askCategoryId, this.chipIds = const []});
   final String code;
 
   /// Items that still need the user to pick a category. A parsed airtime item that the app will
@@ -89,8 +102,44 @@ class BackgroundResult {
   /// offers (an id, a number, never text). Kotlin then asks "Record as [Category]?" instead of "Parsed".
   final int? askCategoryId;
 
+  /// 0.2.3 F1b: set only when the item just parsed belongs to a Suggested person with history: the suggested
+  /// category ids in the in-app chip order (LEFT TO RIGHT, the most used LAST; at most 2; active categories only;
+  /// never Paybill). Kotlin shows the most used one (the last) as a button. Numbers only, never text.
+  final List<int> chipIds;
+
   @override
-  String toString() => 'BackgroundResult($code, $waiting, $queuedAirtimeCents, $askCategoryId)';
+  String toString() => 'BackgroundResult($code, $waiting, $queuedAirtimeCents, $askCategoryId, $chipIds)';
+}
+
+/// 0.2.3 F1b: the suggestion chips of a freshly parsed item, from its own hint (the history the labeler read at
+/// the Parse tap) and the categories that are active now ([activeCategoryIds]), by the signed chip rule
+/// ([suggestedChips]: Send Money, Pochi and Till only, at most 2, inactive dropped, most used last). Empty for an
+/// Ask first / Auto-record hint, a hint of another kind than the payment, or no hint.
+List<int> chipIdsOf(WaitingItem item, Set<int> activeCategoryIds) {
+  final h = item.hint;
+  final p = item.parsed;
+  if (item.kind != WaitingKind.waitingCategory || h == null || p == null) return const [];
+  if (h.level != RuleLevel.suggested || h.key.isEmpty || ruleKindOfSource(p.sourceType) != h.type) return const [];
+  return suggestedChips(type: h.type, history: h.suggested, activeCategoryIds: activeCategoryIds);
+}
+
+/// The active category ids as the app last wrote them for the alert (the keys of [kCategoryNamesKey]); empty when
+/// absent or unreadable (then no chip is offered: fails closed). Read only.
+Future<Set<int>> readActiveCategoryIds() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final raw = p.getString(kCategoryNamesKey);
+    if (raw == null) return const {};
+    final m = jsonDecode(raw);
+    if (m is! Map) return const {};
+    return {
+      for (final e in m.entries)
+        if (e.value is String && (e.value as String).trim().isNotEmpty) ?int.tryParse('${e.key}'),
+    };
+  } catch (_) {
+    return const {};
+  }
 }
 
 /// The category an Ask first [hint] offers, or null (no hint, another level, nothing offered). Only the
@@ -98,12 +147,14 @@ class BackgroundResult {
 int? askCategoryOf(RuleHint? hint) =>
     hint != null && hint.level == RuleLevel.askFirst && hint.suggested.isNotEmpty ? hint.suggested.first : null;
 
-/// The two airtime switches as the app saved them (both default OFF).
+/// The two airtime kinds' Auto-record storage (the old switches) as the app saved them (both default OFF).
 typedef AirtimeSwitches = ({bool myself, bool other});
 
 Future<AirtimeSwitches> readAirtimeSwitches() async {
   final p = await SharedPreferences.getInstance();
   await p.reload();
+  // 0.2.3 item 7: "Pause all Auto-record" also pauses airtime (any doubt reads as paused): both read as OFF then.
+  if (hardPausedFromRaw(p.get(kHardPausedPrefsKey))) return (myself: false, other: false);
   return (myself: p.getBool(kAirtimeAutoPrefKey) ?? false, other: p.getBool(kAirtimeAutoOtherPrefKey) ?? false);
 }
 
@@ -155,6 +206,7 @@ Future<BackgroundResult> runBackgroundParse({
   Future<AirtimeSwitches> Function()? readSwitches,
   RuleLabeler? labeler,
   UndoneCodes? undone,
+  Future<Set<int>> Function()? activeCategoryIds,
 }) async {
   if (!isValidHeldId(id)) return const BackgroundResult(kBgGone, 0);
   // Auto-record 0.2.1: the background only LABELS the item (who, level, up to 2 categories) and skips a
@@ -178,6 +230,7 @@ Future<BackgroundResult> runBackgroundParse({
   var waiting = 0;
   int? queuedCents;
   int? askCategory;
+  var chips = const <int>[];
   try {
     final items = await store.list();
     var sw = (myself: false, other: false);
@@ -190,6 +243,13 @@ Future<BackgroundResult> runBackgroundParse({
         queuedCents = i.parsed!.amountCents;
       }
       if (i.id == id && i.kind == WaitingKind.waitingCategory) askCategory = askCategoryOf(i.hint);
+      if (i.id == id && outcome == ParseOutcome.parsed && i.hint?.level == RuleLevel.suggested) {
+        var active = const <int>{};
+        try {
+          active = await (activeCategoryIds ?? readActiveCategoryIds)();
+        } catch (_) {}
+        chips = chipIdsOf(i, active);
+      }
     }
   } catch (_) {
     try {
@@ -198,7 +258,7 @@ Future<BackgroundResult> runBackgroundParse({
   }
   switch (outcome) {
     case ParseOutcome.parsed:
-      return BackgroundResult(kBgParsed, waiting, queuedAirtimeCents: queuedCents, askCategoryId: askCategory);
+      return BackgroundResult(kBgParsed, waiting, queuedAirtimeCents: queuedCents, askCategoryId: askCategory, chipIds: chips);
     case ParseOutcome.duplicate:
       return BackgroundResult(kBgDuplicate, waiting, queuedAirtimeCents: queuedCents);
     case ParseOutcome.gone:
@@ -224,7 +284,7 @@ class BackgroundReporter {
 
   bool get sent => _sent;
 
-  Future<void> done(String code, int waiting, {int? queuedAirtimeCents, int? askCategoryId}) async {
+  Future<void> done(String code, int waiting, {int? queuedAirtimeCents, int? askCategoryId, List<int> chipIds = const []}) async {
     if (_sent) return;
     _sent = true;
     try {
@@ -233,12 +293,15 @@ class BackgroundReporter {
         'waiting': waiting,
         'queuedAirtimeCents': ?queuedAirtimeCents,
         'askCategoryId': ?askCategoryId,
+        if (chipIds.isNotEmpty) 'chipIds': chipIds,
       });
     } catch (_) {}
   }
 }
 
-/// The whole entry, testable: [args] is `[heldId]`.
+/// The whole entry, testable: [args] is `[heldId]`, or `[heldId, kArrivalArg]` for a parse Kotlin started on
+/// arrival (0.2.3 F1): the arrival peek ([arrivalRoute]) then decides first, and a person who is not parsed on
+/// arrival ends as [kBgSuggested] with nothing stored.
 ///
 /// [rules] and [undone] are the device-local rule store and undone-codes list (both read only here);
 /// null means no labelling. [history] defaults to the live database read (FFI, 1.5 s cap) with the
@@ -264,9 +327,18 @@ Future<void> runBackgroundEntry(
             ? null
             : RuleLabeler(
             rules: rules,
-            history: history ?? FallbackHistoryReader(FfiHistoryReader(), SummaryHistoryReader()),
+            history: history ?? FallbackHistoryReader(FfiHistoryReader(guard: ChannelHistoryGuard(ch, id)), SummaryHistoryReader()),
             recordReceiverDetails: readRecordReceiverDetails,
           ));
+    if (args.length > 1 && args[1] == kArrivalArg) {
+      final route = await arrivalRoute(
+        id: id,
+        bridge: bridge,
+        labeler: lab,
+        undone: undone == null ? null : UndoneCodeLookup(undone, DateTime.now),
+      );
+      if (route == ArrivalRoute.suggested) return out.done(kBgSuggested, 0);
+    }
     final r = await runBackgroundParse(
       id: id,
       bridge: bridge,
@@ -275,7 +347,8 @@ Future<void> runBackgroundEntry(
       labeler: lab,
       undone: undone,
     );
-    await out.done(r.code, r.waiting, queuedAirtimeCents: r.queuedAirtimeCents, askCategoryId: r.askCategoryId);
+    await out.done(r.code, r.waiting,
+        queuedAirtimeCents: r.queuedAirtimeCents, askCategoryId: r.askCategoryId, chipIds: r.chipIds);
   } catch (_) {
     // Only the fact of a failure goes back; never the error text (it could carry the message).
     await out.done(kBgError, 0);

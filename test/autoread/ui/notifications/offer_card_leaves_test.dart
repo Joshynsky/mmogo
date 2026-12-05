@@ -278,11 +278,11 @@ void main() {
       expect(call.categoryName, _cat5);
     });
 
-    testWidgets('Paybill (D2): Ask first + Not now only; Ask first makes the card leave, pill has the category', (t) async {
+    testWidgets('Paybill (0.2.3 item 7): Auto-record, Ask first and Not now; Ask first makes the card leave, pill has the category', (t) async {
       engine.offers = [_kplc];
       final c = ctl();
       await pump(t, c);
-      expect(find.byKey(const Key('suggestion-auto')), findsNothing);
+      expect(find.byKey(const Key('suggestion-auto')), findsOneWidget);
       expect(find.byKey(const Key('suggestion-confirm')), findsOneWidget);
       expect(find.byKey(const Key('suggestion-not-now')), findsOneWidget);
       await t.tap(find.byKey(const Key('suggestion-confirm')));

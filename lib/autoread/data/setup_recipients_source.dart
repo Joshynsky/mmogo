@@ -6,7 +6,7 @@
 /// - One row per RULE key (`receiverKey`, the same call and arguments as `LedgerRuleEvents.personOf`), not
 ///   per Paid to row, so the level lookup and a level set from the sheet hit the rule the ledger events
 ///   keep. Rows with no rule key are not listed (they could never hold a rule): no phone (Send Money), no
-///   business (Paybill), no shop name (Buy Goods), and a Pochi name not remembered as Pochi. A Paybill with
+///   business (Paybill), no shop name (Buy Goods), and (0.2.3) a Pochi name remembered as Send Money. A Paybill with
 ///   a business but no account IS listed (key `BUSINESS#`, as the ledger events key it), although Paid to
 ///   counts it as "Not recorded".
 /// - Airtime and withdrawals are never listed (PM Q3, 25-11): they are not read at all. Cash neither.
@@ -50,7 +50,7 @@ class LedgerSetupRecipientsSource implements SetupRecipientsSource {
   })  : _database = database,
         _store = store,
         _detailsOn = detailsOn ?? AppPrefs.readCaptureIdentityPreference,
-        _pochiRemembered = pochiRemembered ?? ((n) => isRememberedPochi(n));
+        _pochiRemembered = pochiRemembered ?? ((n) => isPochiPerson(n));
 
   final Future<Database> Function() _database;
   final RuleStore _store;
