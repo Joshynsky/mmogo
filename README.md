@@ -4,6 +4,8 @@
 [![Downloads](https://img.shields.io/github/downloads/Joshynsky/mmogo/total)](https://github.com/Joshynsky/mmogo/releases)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
+> **Status: shelved.** mmogo is no longer being developed. Reading M-Pesa messages automatically needs Android's SMS permission, which is blocked for apps installed from a file and restricted on Google Play. The last version is 0.2.3. The code and APKs stay public.
+
 An Android app for seeing where your money goes (the name is short for "My Money Goes"). Add what you spend by pasting an M-Pesa message or by typing it in, cash included. From a pasted message mmogo reads the amount, who you paid, the code, the date and the transaction cost, then fills in an entry for you to check. The auto-read version can also pick up new M-Pesa messages as they arrive, so you only tap Parse to save them. It sorts, totals and charts what you've entered. Your entries stay on your phone: no account, no server, no tracking. The only thing mmogo uses the internet for is checking for updates (see [Privacy](#privacy)).
 
 <p>
