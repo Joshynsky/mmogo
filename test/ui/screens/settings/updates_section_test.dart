@@ -83,6 +83,20 @@ void main() {
     expect(find.textContaining('Checking is on.'), findsOneWidget);
   });
 
+  testWidgets('an unread install-help notice shows the dot but does not claim a new version', (tester) async {
+    await _pump(tester, stored: [{..._notice('InstallHelp'), 'install_help': true}]);
+    expect(find.byKey(const Key('settingsRowUnreadDot')), findsOneWidget);
+    expect(find.text('A new version is out'), findsNothing);
+    expect(find.textContaining('Checking is on.'), findsOneWidget);
+  });
+
+  testWidgets('an unread backup-paused notice shows the dot but does not claim a new version', (tester) async {
+    await _pump(tester, stored: [{..._notice('BackupPaused'), 'backup_paused': true}]);
+    expect(find.byKey(const Key('settingsRowUnreadDot')), findsOneWidget);
+    expect(find.text('A new version is out'), findsNothing);
+    expect(find.textContaining('Checking is on.'), findsOneWidget);
+  });
+
   testWidgets('a read release: no dot, back to the checking line', (tester) async {
     await _pump(tester, stored: [_notice('v0.2.0', read: true)]);
     expect(find.byKey(const Key('settingsRowUnreadDot')), findsNothing);

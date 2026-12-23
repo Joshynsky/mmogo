@@ -72,8 +72,8 @@ class _AboutSectionState extends State<AboutSection> {
   }
 
   String get _subtitle {
-    // The welcome notice is unread too, but it is not "a new version".
-    final newVersion = _inbox.notices.any((n) => !n.read && !n.welcome && !n.otherVersion && !n.whatsNew);
+    // Other notices can be unread too, but only a release is "a new version".
+    final newVersion = _inbox.notices.any((n) => !n.read && n.isRelease);
     if (newVersion) return kSettingsUpdatesNewVersion;
     if (!_enabled) return kSettingsUpdatesOff;
     final last = _lastChecked;
